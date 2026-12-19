@@ -1,0 +1,1 @@
+Replace index.html in your existing 0.99j folder. Keep scenery.js and all map files. Waterway rendering and crossing physics updated.
