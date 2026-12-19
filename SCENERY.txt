@@ -1,0 +1,46 @@
+SLIJPE STREETS  •  0.99d  •  OFFLINE SCENERY PATCH
+
+Extract into the existing 0.99b or 0.99c folder. Replace index.html,
+add scenery.js beside it, and merge map with the existing map folder.
+Keep all the existing map files. Open index.html in Chrome or Edge.
+The patch alone does not contain West Flanders.
+
+In Menu > Testing > World Streaming Inspector, choose a town, then
+open Scenery to see the loaded packs. Detected counts include objects
+whose geometry may not support placement and overlapping OSM tags.
+Generated counts show rule results, not on-screen visibility. They
+exclude the original prebuilt scenery. A zero in the second column
+can therefore be normal around Middelkerke. Parked cars are counted
+individually. Objects outside the viewport may only be drawn when
+you approach them.
+
+ADDING A NEW SCENERY TYPE
+Use the single window.streetSceneryRules list in scenery.js. Every
+entry has a display name, a predicate on the original tags and a
+builder. Follow the Cemeteries entry for polygon art. Do not copy
+town coordinates into a rule. No place name or region filter is
+needed. The game calls each matching builder once per feature and
+active map rebuild. Use tools.decorate for ground art. Its callback
+receives a canvas context in metres with the geometry already traced.
+Use evenodd for polygon holes. Coordinates increase east and south.
+Feature properties include t (tags), p (outer points), holes, closed,
+X and Y (bounds centre), a (angle), L and B (half extents), at(i,j)
+and contains(x,y). Return false when a feature cannot be processed.
+Use deterministic placement so art stays put after revisiting.
+New interactive objects need rendering, physics and unload handling
+in the game code as well. Test both a home and an extension location.
+
+COVERAGE
+This patch includes 41 additional home packs plus selected assembled
+OSM multipolygons and the provincial coastline. The original game
+still supplies prebuilt scenery in the home region. Street fixtures,
+car placement, industrial yards, signals, bridge ramps and vegetation
+outside it are approximations. Some small, indoor, incomplete or
+unusually shaped sites are skipped. The game does not interpret
+every OSM relation. Existing 10 km way limits remain. Dense packs
+can pause play while rebuilding. Races remain local to the home map.
+
+© OpenStreetMap contributors. Geographical databases under ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Source from Geofabrik Belgium and the bundled West.osm.pbf.
