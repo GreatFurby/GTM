@@ -28,3 +28,27 @@
 #rPanel #set53{display:block;width:100%;background:#146893;border-color:#64ccff;font-size:15px}
 #rPanel .summary52{margin:10px 0}
 @media(max-width:680px) and (orientation:portrait){#rHud{top:calc(var(--t) + 93px);left:var(--l);transform:none}}
+
+#openDrivingMap{position:fixed;z-index:1;background:transparent;border:0;padding:0;min-height:0}
+#openDrivingMap span{position:absolute;top:calc(100% + 4px);right:0;width:max-content;max-width:min(48vw,255px);padding:5px 8px;background:#091b2eee;border-radius:8px;font:700 clamp(10px,1.3vw,13px)/1.25 system-ui;pointer-events:none}
+#drivingMap{margin:auto;padding:0;width:min(1080px,96vw);height:min(800px,95dvh);max-height:100dvh;max-width:100vw;background:#091b2e;color:white;border:1px solid #45627a;border-radius:16px;overflow:hidden}
+#drivingMap[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#drivingMap::backdrop{background:#020a13bb}
+#drivingMap form,#drivingMap footer{display:flex;align-items:center;gap:6px;padding:8px}
+#drivingMap input,#drivingMap footer span{min-width:0;flex:1}
+#drivingMap input{font:500 16px system-ui;padding:9px;border-radius:9px;border:1px solid #56748a;background:#132f43;color:white;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#drivingMap input::placeholder{color:#aec5d6}
+#drivingMap button{background:#19384e;border-color:#446279;font-size:13px;border-radius:9px}
+#drivingMap button:hover{border-color:#6ddaff}
+#drivingMap [data-go]{background:#ffd180;color:#102334}
+#drivingMap section{position:relative;overflow:hidden}
+#drivingMap canvas{position:absolute;cursor:grab}
+#drivingMap canvas:active{cursor:grabbing}
+#drivingMap aside{position:absolute;right:9px;top:9px;display:grid;gap:4px}
+#drivingMap aside button{font-size:21px;padding:0;width:40px}
+#drivingMap small{position:absolute;right:6px;bottom:4px;color:#c1d4df;background:#102632cb;pointer-events:none}
+#drivingMap [data-results]{position:absolute;left:8px;top:4px;max-height:90%;overflow:auto;width:min(430px,80%);touch-action:pan-y}
+#drivingMap [data-results] button{width:100%;text-align:left;touch-action:pan-y}
+#drivingMap footer span{padding-left:4px;font-size:13px}
+@media(max-width:480px){#drivingMap footer{flex-wrap:wrap}#drivingMap footer span{flex-basis:100%}#drivingMap footer button{flex:1}}
+@media(max-height:460px){#drivingMap form,#drivingMap footer{padding:4px}#drivingMap aside button{min-height:32px}}

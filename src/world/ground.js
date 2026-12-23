@@ -1,13 +1,72 @@
-// Cached, world-aligned asphalt for existing grey industrial/paved land.
-let industrialAsphalt64;
-function asphalt64() {
-  if (!industrialAsphalt64) {
+// Reusable transparent detail layers. Base colours come from each lot or street.
+const frontagePatterns = new Map()
+function frontagePattern(kind) {
+  if (frontagePatterns.has(kind)) return frontagePatterns.get(kind)
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 256
+  const q = tile.getContext('2d')
+  const grass = kind === 'grass'
+  if (grass) {
+    for (let i = 0; i < 180; i++) {
+      q.fillStyle = i % 2 ? '#29491a17' : '#ddda7217'
+      const u = rnd(i + 73) * 256, v = rnd(i + 231) * 256
+      for (const a of [u, u - 256, u + 256]) for (const b of [v, v - 256, v + 256]) {
+        if (a < -13 || b < -13 || a > 269 || b > 269) continue
+        q.beginPath()
+        q.ellipse(a, b, 13, 8, i, 0, Math.PI * 2)
+        q.fill()
+      }
+    }
+  } else {
+    const [w, h] = {slab:[32,32], paver:[16,8], brick:[32,12.8], longBrick:[64,16]}[kind]
+    for (let j = 0; j < Math.round(256 / h); j++) {
+      const offset = j % 2 && kind !== 'slab' ? w / 2 : 0
+      for (let i = -offset; i < 256; i += w) {
+        const tone = rnd(j * 271 + (i + 256) % 256)
+        q.fillStyle = tone < .3 ? '#391d1838' : tone < .65 ? '#fff1be22' : '#572e2312'
+        q.fillRect(i, j*h, w, h)
+        q.fillStyle = '#352e2b65'
+        q.fillRect(i, j*h, 1.4, h)
+        q.fillRect(i, j*h, w, 1.4)
+        q.fillStyle = '#fff6db80'
+        q.fillRect(i, j*h + 1.4, w, 1)
+      }
+    }
+  }
+  for (let i = 0; i < 5600; i++) {
+    q.fillStyle = i % 2 ? '#29351e39' : '#fff3be40'
+    q.fillRect(rnd(i + 480) * 256, rnd(i + 8932) * 256, 1, grass ? 2.5 : 1)
+  }
+  const pattern = g.createPattern(tile, 'repeat')
+  pattern.setTransform(new DOMMatrix().scale(grass ? .054 : kind === 'slab' || kind === 'paver' ? .022 : .011))
+  frontagePatterns.set(kind, pattern)
+  return pattern
+}
+
+// Separate world-aligned patterns for streets and lighter industrial paving.
+let industrialAsphalt64, streetAsphalt;
+function asphalt64(street = false) {
+  if (street) return streetAsphalt ??= makeAsphalt64(true)
+  return industrialAsphalt64 ??= makeAsphalt64(false)
+}
+function makeAsphalt64(street) {
     const c = document.createElement('canvas'), S = 512;
     c.width = c.height = S;
     const q = c.getContext('2d');
-    q.fillStyle = '#777775'; q.fillRect(0, 0, S, S);
+    q.fillStyle = street ? '#45494b' : '#777775'; q.fillRect(0, 0, S, S);
+    if (street) {
+      // Fine aggregate beneath the larger chips and worn patches.
+      const pixels = q.getImageData(0, 0, S, S)
+      let state = 173
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+        const grain = (state >>> 27) - 16
+        for (let k = 0; k < 3; k++) pixels.data[i + k] += grain
+      }
+      q.putImageData(pixels, 0, 0)
+    }
     for (let i = 0; i < 18000; i++) {
-      q.fillStyle = i % 2 ? '#25292b32' : '#c7c7bd32';
+      q.fillStyle = street ? (i % 2 ? '#0c111751' : '#bdbbb52b') : (i % 2 ? '#25292b32' : '#c7c7bd32');
       q.fillRect(rnd(i+6400)*S, rnd(i+86400)*S, 1+rnd(i+31)*2, 1+rnd(i+91)*2);
     }
     for (let i = 0; i < 65; i++) {
@@ -15,14 +74,13 @@ function asphalt64() {
       const r = 9+rnd(i+50)*27;
       for (const dx of [-S,0,S]) for (const dy of [-S,0,S]) {
         const grad = q.createRadialGradient(u+dx,v+dy,0,u+dx,v+dy,r);
-        grad.addColorStop(0,i%2?'#35383b19':'#d0ccc319'); grad.addColorStop(1,'#77777500');
+        grad.addColorStop(0,street ? (i%2?'#10141838':'#bdbbb51b') : (i%2?'#35383b19':'#d0ccc319')); grad.addColorStop(1,'#77777500');
         q.fillStyle=grad; q.fillRect(u+dx-r,v+dy-r,r*2,r*2);
       }
     }
-    industrialAsphalt64 = g.createPattern(c,'repeat');
-    industrialAsphalt64.setTransform(new DOMMatrix().scale(.055));
-  }
-  return industrialAsphalt64;
+    const pattern = g.createPattern(c,'repeat');
+    pattern.setTransform(new DOMMatrix().scale(street ? .085 : .055));
+    return pattern
 }
 function industrialGround64(u,v) {
   const fs=nearFields(Math.max(Math.abs(x-u),Math.abs(y-v))+1)

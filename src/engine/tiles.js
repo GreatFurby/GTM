@@ -347,8 +347,10 @@ function roads17(roads, w, h, z) {
   g.lineJoin = g.lineCap = 'round'
   for (const r of roads) {
     path(r.p);
-    g.strokeStyle = r.w >= 11 ? '#9c9b76' : '#91a963';
+    g.strokeStyle = r.w >= 11 ? '#909661' : '#849e54';
     g.lineWidth = r.w + 4.4;
+    g.stroke()
+    g.strokeStyle = frontagePattern('grass')
     g.stroke()
     g.strokeStyle = '#c2b588';
     g.lineWidth = r.w + 1.12;
@@ -367,12 +369,13 @@ function roads17(roads, w, h, z) {
             X = x1 + n * d,
             Y = y1 + m * d
           line(U, V, X, Y, '#827c71', W + .14);
-          line(U, V, X, Y, '#ccc3b3', W)
-          g.lineCap = 'butt';
-          g.setLineDash([.085, 1.12]);
-          line(U, V, X, Y, '#857f756e', W);
-          g.setLineDash([]);
-          g.lineCap = 'round'
+          line(U, V, X, Y, '#c6bfb1', W)
+          // Anchor joints to the whole road segment, including across tile edges.
+          g.save()
+          g.transform(m, -n, n, m, u + n * d, v + m * d)
+          const along = (x0 - u) * m - (y0 - v) * n
+          line(along, 0, along + (x1 - x0) * m - (y1 - y0) * n, 0, frontagePattern('slab'), W)
+          g.restore()
           const h = r.w / 2
           line(x0 + n * h, y0 + m * h, x1 + n * h, y1 + m * h, '#eee5cf', .52)
         }
@@ -396,7 +399,8 @@ function releaseRaster653(){
  for(const cache of [atlas,boundaries]){for(const t of cache.values())for(const c of [t.base,t.roads,t.canvas])if(c){c.width=1;c.height=1;}cache.clear();}
  districts.clear();industryCells65.clear();miniCache=null;
  for(const c of sprites24.values()){c.width=1;c.height=1;}sprites24.clear();
- cyclePatterns67.clear();tiles.clear();industrialAsphalt64=null;concretePattern652=null;pavers40=null;
+ frontagePatterns.clear();roofPatterns.clear()
+ cyclePatterns67.clear();tiles.clear();industrialAsphalt64=streetAsphalt=null;concretePattern652=null;pavers40=null;
  g=screen17; c.width=c.width;world17.width=1;world17.height=1;
 }
 

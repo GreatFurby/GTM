@@ -1424,7 +1424,9 @@ function pavedQ(u,v){
 function paintQ(rs,u,v){
  const nearby=patchesQ(u,v)
  g.save();g.lineJoin='round';g.lineCap='round'
- for(const r of rs){path(r.p);g.strokeStyle='#45494b';g.lineWidth=r.w;g.stroke()}
+ const pavement=asphalt64(true)
+ g.strokeStyle=pavement
+ for(const r of rs){path(r.p);g.lineWidth=r.w;g.stroke()}
  // Only paint the two edges. A cap across the end of a way creates a false stop line.
  g.lineCap='butt'
  for(const r of rs){
@@ -1448,14 +1450,14 @@ function paintQ(rs,u,v){
   for(const side of r.edgesQ){path(side);g.stroke()}
  }
  for(const o of nearby){
-  for(const p of shapeQ(o).polys)poly(p,'#45494b')
+  for(const p of shapeQ(o).polys)poly(p,pavement)
 
  }
  g.setLineDash([5,7]);g.strokeStyle='#ede9d6';g.lineWidth=.45
  for(const r of rs)if((r.marked??(r.w>=9))&&!r.noStripeQ){
   path(r.p);g.lineDashOffset=dashQ[r.ext]||0;g.stroke()
  }
- g.setLineDash([]);g.lineDashOffset=0;g.strokeStyle='#45494b'
+ g.setLineDash([]);g.lineDashOffset=0;g.strokeStyle=pavement
  for(const o of nearby)for(const [p,w] of o.cuts){path(p);g.lineWidth=w;g.stroke()}
  g.strokeStyle='#eee8cd';g.lineWidth=.2
  for(const o of nearby)for(const p of o.rims){path(p);g.stroke()}

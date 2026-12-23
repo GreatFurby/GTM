@@ -61,6 +61,7 @@ function mini(w, h, roads) {
   const size = Math.min(196, h * .29, w * .32),
     half = size / 2,
     scale = size / 650
+  drivingMap.hud(size)
   g.save()
   g.translate(w - half - insetX, half + insetY)
   g.beginPath();

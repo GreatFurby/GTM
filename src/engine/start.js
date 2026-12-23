@@ -35,7 +35,7 @@ function syncRoads(){
   }
   return true
  })
- nav=null
+ if(!gps?.streetGoal)nav=null
 }
 function packsFor(t){
  const keys=new Set()
@@ -171,7 +171,7 @@ function refresh(){
  syncRoads()
  const tree=fromCar()
  events=events.filter(r=>r.expires>clock&&stream99.inWindow([r.x,r.y])&&directions(tree,r))
- if(gps&&!events.includes(gps)){gps=nav=null;flash('Start outside search area')}
+ if(gps&&!gps.streetGoal&&!events.includes(gps)){gps=nav=null;flash('Start outside search area')}
  for(let slot=0;slot<8;slot++)if(!events.some(r=>r.slot===slot)){
   const r=generate(tree,slot)||generate(tree,slot,true);if(r)events.push(r)
  }
@@ -831,18 +831,37 @@ function finish(){
  }
  requestAnimationFrame(advance)
 }
+function stopGPS(){
+ gps=nav=route=null
+ if(!race)hud.hidden=true
+}
+function navigate(goal){
+ if(race)return 'Finish the race before starting GPS.'
+ if(dist(here(),goal)<9){stopGPS();return 'You are already here.'}
+ const edges=streetGPS.route(goal)
+ if(!edges?.length)return 'No connected route. Try a nearby public street.'
+ gps={...goal,streetGoal:true}
+ route=nav=track(edges);pos=0;cool=clock+2;until=clock
+}
 function reroute(){
+ if(gps.streetGoal){
+  const error=navigate(gps)
+  if(error){stopGPS();flash(error)}
+  return
+ }
  nav=directions(fromCar(),gps);cool=clock+1.6
  if(!nav){nav=track([{X:x,Y:y,L:dist(here(),gps),a:Math.atan2(gps.y-y,gps.x-x),c:(gps.x-x)/dist(here(),gps),s:(gps.y-y)/dist(here(),gps)}]);nav.direct=true}
 }
 function tick(dt){
  clock+=dt;route=null
- if(gps&&!race){
+ if(gps?.streetGoal&&!race){
+  if(dist(here(),gps)<9){stopGPS();flash('Destination reached')}
+ }else if(gps&&!race){
   if(gps.expires<=clock||!stream99.covers(gps.x,gps.y)){gps=nav=null;flash('Entry closed')}
   else if(network!==stream99.revision&&!stream99.audit().busy&&!stream99.audit().pending){syncRoads();if(!events.includes(gps)){gps=nav=null;flash('Route unavailable')}}
  }
  if(!race&&!sink&&!air20){
-  const r=gps&&gps.expires>clock&&dist(here(),gps)<6.5?gps:null
+  const r=gps&&!gps.streetGoal&&gps.expires>clock&&dist(here(),gps)<6.5?gps:null
   if(r)start(r)
  }
  if(race){
@@ -869,8 +888,10 @@ function tick(dt){
   route=t;pos=Math.max(0,R.d)
  }else if(gps){
   if(!nav)reroute()
-  let q=project(nav,0,nav.L)
-  if((q.gap>9||nav.direct)&&clock>cool){reroute();q=project(nav,0,nav.L)}
+  if(!nav)return
+  // Avoid jumping to a later crossing on a long province-wide route.
+  let q=gps.streetGoal?project(nav,Math.max(0,pos-45),Math.min(nav.L,pos+125)):project(nav,0,nav.L)
+  if((q.gap>9||nav.direct)&&clock>cool){reroute();if(!nav)return;q=project(nav,0,nav.L)}
   route=nav;pos=q.d
  }
 }
@@ -1052,7 +1073,7 @@ function overlay(w,h,z,heading){
  if(!race&&gps)for(let r of [gps])if(dist(r,here())<180){
   g.shadowColor=gold;g.shadowBlur=14;ring(r,6.5,gold,z)
   g.save();g.translate(r.x,r.y);g.rotate(-heading);g.scale(1/z,1/z)
-  g.textAlign='center';g.fillStyle=gold;g.font='900 16px system-ui';g.fillText('⚑  START',0,-2);g.restore()
+  g.textAlign='center';g.fillStyle=gold;g.font='900 16px system-ui';g.fillText(r.streetGoal?'⚑  GPS':'⚑  START',0,-2);g.restore()
  }
  let msg='',count='',line=''
  if(route){
@@ -1065,7 +1086,7 @@ function overlay(w,h,z,heading){
    line='P'+rank()+'/'+R.total+'  ·  Lap '+(R.lap+1)+'/'+R.r.laps+'  ·  '+stamp(Math.max(0,R.time))
    if(R.time<.85)count=R.time<0?Math.ceil(-R.time):'GO!'
    msg=(last?(R.lap+1===R.r.laps?'Finish':'Lap line'):'Gate '+(R.gate+1)+'/'+t.gates.length)+' · '+km(off?dist(p,here()):remaining)
-  }else line='GPS  ·  '+km(remaining)+'  ·  '+time(Math.max(0,gps.expires-clock))
+  }else line='GPS  ·  '+km(remaining)+(gps.streetGoal?'':'  ·  '+time(Math.max(0,gps.expires-clock)))
   const turn=t.turns.find(u=>u.d>pos+.6&&u.d-pos<100&&u.d<=goal+1)
   let target=off?p:t.at(Math.min(goal,pos+11))
   if(turn&&!off)msg=(turn.bend>0?'↱ Right':'↰ Left')+' in '+km(turn.d-pos)+(race?' · '+(race.gate+1)+'/'+t.gates.length:'')
@@ -1102,9 +1123,14 @@ function overlay(w,h,z,heading){
   g.textAlign='center';g.textBaseline='middle';g.font='900 40px system-ui';g.fillStyle=count==='GO!'?'#59ffc2':gold;g.fillText(count,w/2,h*.31);g.restore()
  }
 }
-return {refreshWaterP(){water57=fields.filter(f=>f.color==='#537f91');waterCells58.clear()},regionChanged(){
- if(!race&&!gps){graph=[];grids=[];events=[];view=[];localEdges=[];network=-1;nav=null;water57=[];decks57.clear();waterCells58.clear();list.replaceChildren()}
-},holds:k=>!!gps&&stream99.covers(gps.x,gps.y)&&gps.packs.has(k),hit61,get noTraffic61(){return race&&!race.traffic},reset61(){if(race&&!race.result&&race.time>=0)race.stats.recoveries++},get results(){return race?.result},age60,suppressed60,vehicles,near,tiles57,paint54,tick,overlay,mini,cars,end,get paused(){return panel.open},get running(){return !!race&&!race.result&&race.time>=0},get locked(){return race&&race.time<0}}
+return {navigate,stopGPS,get destination(){return gps},get navigation(){return gps?nav:null},
+refreshWaterP(){water57=fields.filter(f=>f.color==='#537f91');waterCells58.clear()},regionChanged(){
+ if(!race&&(!gps||gps.streetGoal)){
+  graph=[];grids=[];events=[];view=[];localEdges=[];network=-1
+  if(!gps)nav=null
+  water57=[];decks57.clear();waterCells58.clear();list.replaceChildren()
+ }
+},holds:k=>!!gps&&!gps.streetGoal&&stream99.covers(gps.x,gps.y)&&gps.packs.has(k),hit61,get noTraffic61(){return race&&!race.traffic},reset61(){if(race&&!race.result&&race.time>=0)race.stats.recoveries++},get results(){return race?.result},age60,suppressed60,vehicles,near,tiles57,paint54,tick,overlay,mini,cars,end,get paused(){return panel.open||drivingMap.open},get running(){return !!race&&!race.result&&race.time>=0},get locked(){return race&&race.time<0}}
 })()
 const originalReset52=reset;reset=()=>{race52.end();originalReset52()}
 layout();

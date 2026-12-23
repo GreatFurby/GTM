@@ -870,7 +870,7 @@ function bridgePaint19(w, h, z) {
       const A = original[j - 1],
         B = original[j];
       g.globalAlpha = faded((A.s + B.s) / 2) ? .22 : 1;
-      strip(-R, R, '#45494b', [A, B]);
+      strip(-R, R, asphalt64(true), [A, B]);
     }
     if (r.w >= 6)
       for (let start = 0; start < b.length; start += 12) {

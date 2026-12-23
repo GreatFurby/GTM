@@ -64,8 +64,12 @@ function design(p, l, r, t, b) {
     ['#cc7050', '#914531'],
     ['#68717a', '#424953'],
     ['#b55538', '#7b3423'],
-    ['#996751', '#704532']
-  ][Math.floor(rnd(l + t) * 4)]
+    ['#996751', '#704532'],
+    ['#bd805a', '#874e38'],
+    ['#535761', '#353843'],
+    ['#968779', '#65594f'],
+    ['#93483d', '#642e2b']
+  ][Math.floor(rnd(l + t) * 8)]
   return {
     l,
     r,
@@ -113,7 +117,12 @@ function facades28(p) {
     church,
     block
   } = info
-  const brick = factory65(p,info.U,info.V,info.L,info.W,type) ? '#929da0' : church ? '#95664a' : block ? '#e1d6c3' : ['#cb926d', '#d6b69a', '#bd7656', '#e4dac4'][Math.floor(seed * 4)]
+  const factory = factory65(p,info.U,info.V,info.L,info.W,type)
+  const brick = factory ? '#929da0' : church ? '#95664a' : block ? '#e1d6c3' :
+    ['#bf795a','#d2aa84','#a85a44','#ded1b9','#895449','#b69071','#8d7970','#ce9067'][Math.floor(rnd(seed * 77) * 8)]
+  const masonry = !factory && type === 0 ? (rnd(seed * 155) < .32 ? 'longBrick' : 'brick') : null
+  const trim = seed < .4 ? '#373e40' : '#ede4cf'
+  const doorColor = ['#344f46','#354359','#813e32','#64432d','#343337'][Math.floor(rnd(seed * 733) * 5)]
   const walls = info.walls = []
   let area = 0
   for (let i = 1; i < p.length; i++) area += p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1]
@@ -200,6 +209,10 @@ function facades28(p) {
         rows,
         level,
         brick,
+        masonry,
+        trim,
+        doorColor,
+        footprint: p,
         block,
         church,
         panes,
@@ -268,17 +281,118 @@ function wall28(band, lens) {
   }
   const start = Math.max(face.base, low - .065)
   patch(lo, hi, start, high, brick)
+  const depth = Math.abs(ax * s - ay * c)
+  const detailed = depth > .085
+  if (face.masonry && detailed) {
+    // Refill the projected wall path with courses following the wall direction.
+    // Use its midpoint for the vertical axis so adjacent height bands line up.
+    const mid = len / 2
+    g.save()
+    g.transform(c, s, ax + c * mid / lens, ay + s * mid / lens, u, v)
+    g.fillStyle = frontagePattern(face.masonry)
+    g.fill()
+    g.restore()
+  }
   if (Math.abs(s) > Math.abs(c)) patch(lo, hi, start, high, '#33203140')
-  if (!panes.length) return
+  // Keep every detail inside its height band for correct building occlusion.
+  function detail(l, r, a, b, color) {
+    a = Math.max(a, low)
+    b = Math.min(b, high)
+    if (b > a) patch(l, r, a, b, color)
+  }
+  const entry = face.footprint.entry16
+  const door = entry && face.i === entry.edge && !face.base && entry.at - .65 >= lo && entry.at + .65 <= hi
+  if (face.masonry) detail(lo, hi, 0, .28, '#544c48')
+  if (door && low < level) {
+    const m = entry.at
+    // Narrow houses often had just one centred window. Space the ground
+    // floor windows around the entrance while keeping the upper floors intact.
+    if (face.entryAt !== m) {
+      face.entryAt = m
+      face.frontPanes = []
+      for (const [left, right] of [[lo, m - .7], [m + .7, hi]]) {
+        const width = right - left
+        if (width < 1.65) continue
+        const count = Math.min(3, Math.ceil(width / 5))
+        for (let j = 0; j < count; j++) face.frontPanes.push(left + (j + .5) * width / count)
+      }
+    }
+    detail(m - .65, m + .65, 0, 2.42, face.trim)
+    detail(m - .54, m + .54, 0, 2.29, face.doorColor)
+    detail(m - .43, m + .43, 1.35, 2.14, '#78919b')
+    detail(m - .43, m + .43, .22, 1.16, '#161b2344')
+    detail(m + .31, m + .44, .9, 1.15, '#efc381')
+    detail(m - .65, m + .65, 0, .13, '#b9afa2')
+  }
+  if (!panes.length && !door) return
   for (let k = Math.floor(low / level); k < rows && k * level < high; k++) {
     const floor = k * level
     const a = Math.max(low, floor + .22 * level),
       b = Math.min(high, floor + (church ? .90 : .67) * level)
     if (b > a && floor + .22 * level >= face.base)
-      for (const m of panes) patch(m - .62, m + .62, a, b, church ? '#252f45' : '#405262')
+      for (const m of !k && door ? face.frontPanes : panes) {
+        if (!detailed || church) {
+          patch(m - .62, m + .62, a, b, church ? '#252f45' : '#405262')
+          continue
+        }
+        const bottom = floor + .22 * level, top = floor + .67 * level
+        patch(m - .62, m + .62, a, b, face.trim)
+        detail(m - .53, m + .53, bottom + .1, top - .1, '#344c5b')
+        detail(m - .53, m + .53, bottom + .26 * level, top - .1, '#7895a3')
+        detail(m - .035, m + .035, bottom, top, face.trim)
+        detail(m - .62, m + .62, bottom, bottom + .12, '#d5c8ae')
+      }
     if (block && floor >= low && floor < high && hi - lo > .6) patch(lo + .3, hi - .3, floor, Math.min(floor + .13, high),
       '#efe6d5')
   }
+}
+
+// Transparent repeating relief so the same tiles work on both sunlit and shaded faces.
+const roofPatterns = new Map()
+function roofPattern(kind) {
+  if (roofPatterns.has(kind)) return roofPatterns.get(kind)
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')
+  const width = [16, 16, 32, 64, 32][kind]
+  const height = [16, 8, 16, 64, 128][kind]
+  for (let j = 0; j < 128; j += height) {
+    const offset = kind === 1 && j % (2 * height) ? width / 2 : 0
+    for (let i = -offset; i < 128; i += width) {
+      const tone = rnd((i + 128) % 128 + j * 131 + 7)
+      ctx.fillStyle = tone < .5 ? '#230e0615' : '#fff3cb10'
+      ctx.fillRect(i, j, width, height)
+      ctx.fillStyle = '#21172555'
+      ctx.fillRect(i, j, kind === 0 ? 3 : 1, height)
+      ctx.fillRect(i, j + height - 2, width, 2)
+      ctx.fillStyle = '#fff6db42'
+      ctx.fillRect(i, j, width, 1)
+      if (kind === 0 || kind === 4) ctx.fillRect(i + 3, j, 3, height)
+    }
+  }
+  const pattern = g.createPattern(c, 'repeat')
+  roofPatterns.set(kind, pattern)
+  return pattern
+}
+
+function chimneySmoke(u, v, scale, phase) {
+  // Four overlapping wisps, followed by a long quiet interval.
+  g.save()
+  g.translate(u, v)
+  g.scale(scale, scale)
+  for (let i = 0; i < 4; i++) {
+    const age = (phase - i * 1.15) / 3.8
+    if (age <= 0 || age >= 1) continue
+    const dx = age * (2.1 + .35 * Math.sin(age * 6 + i))
+    const dy = -age * 3.3, r = .28 + age * 1.12
+    const mist = g.createRadialGradient(dx, dy, 0, dx, dy, r)
+    mist.addColorStop(0, '#e6e5de80')
+    mist.addColorStop(1, '#e6e5de00')
+    g.globalAlpha = Math.sin(Math.PI * age) * .75
+    g.fillStyle = mist
+    g.fillRect(dx - r, dy - r, r * 2, r * 2)
+  }
+  g.restore()
 }
 
 function house(p, lens) {
@@ -299,6 +413,7 @@ function house(p, lens) {
     palette
   } = p.info
   const scale = 1 + H / lens
+  let smoke
 
   function point(m, n, h = H) {
     const k = 1 + h / lens
@@ -316,28 +431,96 @@ function house(p, lens) {
     const rise = Math.min(church ? 7 : type === 2 ? 2 : 4, W * (church ? 1 : .64))
     const A = point(-L + inset, 0, H + rise),
       B = point(L - inset, 0, H + rise)
-    const side = cs - sn > 0 ? -1 : 1
-    poly([point(-L, side * W), point(L, side * W), B, A], palette[0])
+    const kind = church ? 1 : type === 2 ? 4 : Math.floor(rnd(seed * 357) * 3)
+    const pattern = roofPattern(kind)
+    // Map each face from its eave to the projected ridge, in local roof metres.
+    function texture(edge, peak, depth, alongX, alongY) {
+      if (depth < .01) return
+      const dx = (peak[0] - edge[0]) / depth, dy = (peak[1] - edge[1]) / depth
+      const size = scale / 32
+      g.save()
+      g.transform(alongX * size, alongY * size, dx / 32, dy / 32, ...edge)
+      g.fillStyle = pattern
+      g.fill()
+      g.restore()
+    }
+    const light = cs - sn > 0 ? -1 : 1
+    const ridge = point(0, 0, H + rise)
+    for (const sign of [-1, 1]) {
+      poly([point(-L, sign * W), point(L, sign * W), B, A], palette[sign === light ? 0 : 1])
+      texture(point(0, sign * W), ridge, W, cs, sn)
+      if (sign === -1 && type === 0 && W >= 2.8 && L >= 4 && rnd(seed * 913) < .24) {
+        // Use the tile axes and clip to this face as well as the footprint.
+        const edge = point(0, -W)
+        const rows = W >= 4.8 ? 2 : 1
+        const cols = Math.min(6, Math.floor((L - .85 * inset - .35) * 2 / 1.12))
+        if (cols >= 2) {
+          g.save()
+          g.clip()
+          g.transform(cs * scale, sn * scale, (ridge[0] - edge[0]) / W, (ridge[1] - edge[1]) / W, ...edge)
+          g.translate(-cols * .56, W / 2 - rows * .88)
+          g.fillStyle = '#18243199'
+          g.fillRect(.1, -.1, cols * 1.12, rows * 1.76)
+          g.fillStyle = '#a1afba'
+          g.fillRect(0, 0, cols * 1.12, rows * 1.76)
+          for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+            const a = i * 1.12, b = j * 1.76
+            g.fillStyle = j ? '#203954' : '#182c48'
+            g.fillRect(a + .04, b + .04, 1.04, 1.68)
+            g.fillStyle = '#88b6d670'
+            g.fillRect(a + .54, b + .04, .035, 1.68)
+            for (let k = 1; k < 4; k++) g.fillRect(a + .04, b + k * .44, 1.04, .035)
+          }
+          g.restore()
+        }
+      }
+    }
     if (inset) {
-      for (const sign of [-1, 1]) poly([point(sign * L, -W), point(sign * L, W), sign < 0 ? A : B], sign < 0 ? '#ffffff35' :
-        '#20152444')
+      for (const sign of [-1, 1]) {
+        const peak = sign < 0 ? A : B
+        poly([point(sign * L, -W), point(sign * L, W), peak], sign < 0 ? '#ffffff35' : '#20152444')
+        texture(point(sign * L, 0), peak, inset, -sn, cs)
+      }
     }
     line(...A, ...B, '#ffe5c488', .23)
     if (type === 0 && seed > .28 && L > 3) {
-      const [u, v] = point(-L * .44, W * .24, H)
-      g.fillStyle = '#402928';
-      g.fillRect(u, v, .85, 1.1);
-      g.fillStyle = '#deb699';
-      g.fillRect(u - .2, v - .2, .83, .68)
+      const m = -.44 * (L - inset * .76)
+      // Use the same coordinates as the tiles, 76% up the slope.
+      const foot = point(0, W)
+      const u = foot[0] + .76 * (ridge[0] - foot[0]) + m * cs * scale
+      const v = foot[1] + .76 * (ridge[1] - foot[1]) + m * sn * scale
+      g.save()
+      g.transform(cs * scale, sn * scale, -sn * scale, cs * scale, u, v)
+      g.fillStyle = '#321e2299'
+      g.fillRect(-.32, -.26, 1.12, 1.05)
+      g.fillStyle = '#804638'
+      g.fillRect(-.43, -.38, .86, .98)
+      g.fillStyle = '#e0b597'
+      g.fillRect(-.5, -.43, 1, .84)
+      g.fillStyle = '#402928'
+      g.fillRect(-.32, -.25, .64, .48)
+      g.restore()
+      if (rnd(seed * 641) < .25) {
+        const phase = (tick13 / 1000 + seed * 137) % 32
+        if (phase < 7.25 && inside(p, x + (u - x) / scale, y + (v - y) / scale))
+          smoke = [u, v, scale, phase]
+      }
     }
     if (type === 2)
       for (let m = -L; m < L; m += 2) line(...point(m, -W), ...point(m, W), '#ffffff33', .13)
-  } else if (block || type === 5) {
-    const [u, v] = point(0, 0);
-    g.fillStyle = '#626768';
-    g.fillRect(u, v, 2.6, 2);
-    g.fillStyle = '#d2cfc0';
-    g.fillRect(u - .4, v - .4, 2.4, 1.8)
+  } else {
+    g.save()
+    g.transform(cs * scale / 32, sn * scale / 32, -sn * scale / 32, cs * scale / 32, ...point(0, 0))
+    g.fillStyle = roofPattern(3)
+    g.fill()
+    g.restore()
+    if (block || type === 5) {
+      const [u, v] = point(0, 0);
+      g.fillStyle = '#626768';
+      g.fillRect(u, v, 2.6, 2);
+      g.fillStyle = '#d2cfc0';
+      g.fillRect(u - .4, v - .4, 2.4, 1.8)
+    }
   }
   g.restore();
   path(roof);
@@ -345,6 +528,7 @@ function house(p, lens) {
   g.strokeStyle = '#493936';
   g.lineWidth = .25;
   g.stroke()
+  if (smoke) chimneySmoke(...smoke)
 }
 
 function steeple(p, lens) {

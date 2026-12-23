@@ -34,5 +34,5 @@
   "world/businesses.js",
   "world/industry.js",
   "ui/missing-assets.js",
-  "world/cemeteries.js","engine/stream.js","engine/start.js"
+  "world/cemeteries.js","engine/stream.js","engine/navigation.js","ui/map.js","engine/start.js"
 ]

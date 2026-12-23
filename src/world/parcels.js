@@ -112,6 +112,7 @@ function treeClear673(u,v,i,j){
 
 function plan16(h) {
   if (h.plan !== undefined) return h.plan
+  if (h.type === 0) h.p.entry16 = null
   const {
     U,
     V,
@@ -165,6 +166,23 @@ function plan16(h) {
   }
   if(type!==2&&type!==4&&type!==5)shape=garden673(shape,U,V,cs,sn,fx,fy,i,j)
   if (shape.length < 3) return h.plan = null
+  // Follow the centre of the garden path back from the street to the first wall.
+  if (type === 0) {
+    let nearest = -Infinity
+    for (let k = 1; k < p.length; k++) {
+      if (p.breaksO?.has(k)) continue
+      const [a, b] = p[k - 1], dx = p[k][0] - a, dy = p[k][1] - b
+      const across = dx * cs + dy * sn
+      if (Math.abs(across) < .01) continue
+      const t = ((U - a) * cs + (V - b) * sn) / across
+      if (t < 0 || t > 1) continue
+      const depth = (a + dx * t - U) * fx + (b + dy * t - V) * fy
+      if (depth <= nearest) continue
+      nearest = depth
+      const length = Math.hypot(dx, dy)
+      p.entry16 = length >= 1.6 ? {edge:k, at:Math.max(.7, Math.min(length - .7, t * length))} : null
+    }
+  }
   const world = (m, n) => [U + cs * m + fx * n, V + sn * m + fy * n]
   const rails = [],
     trees = []
@@ -269,8 +287,7 @@ function plot16(q, h) {
     seed * 5)], -W, -R, W * 2, F + R)
   if (!hard) {
     for (let m = -W; m < W; m += 3.8) rect('#ffffff0e', m, -R, 1.9, F + R)
-    for (let k = 0; k < 100; k++) rect(k % 2 ? '#253f191c' : '#f6efab40', (rnd(U + k) - .5) * W * 2, -R + rnd(V + k) * (F +
-      R), .19, .28)
+    rect(frontagePattern('grass'), -W, -R, W * 2, F + R)
   }
   if (flat || hard) {
     if (flat) rect(concrete652(), -W, front - 2, 2 * W, 10)
@@ -279,9 +296,15 @@ function plot16(q, h) {
   } else {
     const side = seed < .5 ? -1 : 1,
       drive = side * Math.min(w - .9, W - 2)
-    rect(seed > .5 ? '#b69c81' : '#bbb6a4', drive - 1.48, 0, 2.96, F + .1)
-    for (let n = 0; n < F; n += 1.1) rect('#786c6055', drive - 1.48, n, 2.96, .07)
+    const finish = Math.floor(rnd(U + V * 17) * 4)
+    rect(['#a87861','#918e85','#bcb7aa','#6e7071'][finish], drive - 1.48, 0, 2.96, F + .1)
+    rect(frontagePattern(finish === 2 ? 'slab' : 'paver'), drive - 1.48, 0, 2.96, F + .1)
+    for (const side of [-1, 1]) {
+      rect('#514a4366', drive + side * 1.41 - .07, 0, .14, F)
+      rect('#352f2a13', drive + side * .82 - .16, 0, .32, F)
+    }
     rect('#cdbda4', -.55, 0, 1.1, F + .1)
+    rect(frontagePattern('slab'), -.55, 0, 1.1, F + .1)
     const patio = 3.1 + seed * 2.7
     rect('#806e59', -patio / 2 - .14, -rear - 3.1, patio + .28, 5)
     rect(seed > .62 ? '#c18c6c' : '#d7c3a9', -patio / 2, -rear - 3, patio, 5)
