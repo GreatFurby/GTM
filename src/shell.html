@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="scenery.js"></script><title>Slijpe Streets • @@version@@ · West Flanders</title><style>@@include:styles/base.css@@</style><style>@@include:styles/loading.css@@</style>
+
+<canvas></canvas>
+<div id=zone class=mobile><div id=hint>‹ DRAG TO STEER ›</div><div id=stick hidden><i></i></div></div>
+<style>@@include:styles/controls.css@@</style><div id=steerPad56 class=mobile><button id=left56 aria-label="Steer left">◀</button><button id=right56 aria-label="Steer right">▶</button></div><div id=pedals class=mobile><button id=drift>DRIFT</button><button id=brake>BRAKE<br>REV</button><button id=gas>GAS</button></div>
+<div id=hud><span id=s hidden></span><span id=fps hidden></span><span id=skyHud40>08:00 ☀️</span><button id=menuToggle aria-expanded=false>Menu</button></div>
+<dialog id=menu aria-labelledby=title53><header><strong id=title53>Slijpe Streets</strong><button id=back53>Resume</button></header>
+<section id=home53><button class=choice53 id=rBtn>Races<small>Preview routes and manage GPS</small></button><button class=choice53 id=testingBtn53>Testing<small>Controls, race AI, vehicles and environment</small></button>
+<footer><button id=sound>Mute</button><button id=full>Fullscreen</button><span>v@@version@@</span></footer></section>
+<section id=testing53 hidden><nav><button id=test24>Change vehicle</button><button id=inspect40>Map inspector</button><button id=missing71Btn>Missing assets inspector</button><button id=resetBtn>Reset vehicle</button><button id=monitorV>Stream monitor · off</button><button id=cityTeleportBtn102>City teleport</button></nav>
+<details id=options56><summary>Touch controls</summary>
+<label>Steering<select id=steer56><option>Drag</option><option>Buttons</option></select></label>
+<label id=sensLabel56>Drag sensitivity<select id=sens56><option>Gentle</option><option selected>Normal</option><option>Quick</option></select></label>
+<label>Pedals<select id=slide56><option>Separate</option><option>Swipe</option></select></label>
+<label>Acceleration<select id=auto56><option>Manual</option><option>Auto in races</option></select></label>
+<label>Button size<select id=size56><option>Small</option><option selected>Normal</option><option>Large</option></select></label>
+<p id=help56></p><button id=restore56>Restore original controls</button>
+</details>
+<label for="ai55">Race AI<select id="ai55"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></label><div id="hint55" aria-live="polite"></div><label>Opponents<select id="number61"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option selected>9</option></select></label><label>Race traffic<select id="traffic61"><option>On</option><option>Off</option></select></label><div id="note61">Applies from the next race. On uses the traffic density below.</div><label>Traffic density <strong>Normal</strong></label><div id=sky40><strong>TIME &amp; WEATHER</strong><div id=skyTop40><span id=clock40>08:00</span><span id=phase40>Morning</span></div><input id=time40 type=range min=0 max=1425 step=15 value=480 aria-label="Time of day"><div id=presets40><button data-time=360>Dawn</button><button data-time=720>Noon</button><button data-time=1140>Evening</button><button data-time=1320>Night</button></div><div id=weatherBtns40 aria-label="Weather"><button data-w=auto>Auto</button><button data-w=clear>Clear</button><button data-w=overcast>Overcast</button><button data-w=lightRain>Light rain</button><button data-w=heavyRain>Heavy rain</button><button data-w=fog>Fog</button></div></div><div id=tools><button id=depth></button> <button id=run>Test</button> <button id=visit>Church</button> <button id=animals>Animals</button> <button id=bridge>Bridge</button> <button id=jump20>Jump</button> <button id=quality>Auto</button></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL ↗</a></section></dialog><button hidden id=report></button>
+<div id=rHud hidden><div id=rLine></div><div id=rNav></div></div>
+<dialog id=rPanel><header><strong id=rTitle></strong><button id=rBack>Back</button></header><div id=rList></div></dialog>
+<style>@@include:styles/races.css@@</style><style>@@include:styles/hud.css@@</style><dialog id=garage><header>Test vehicle<button onclick="this.closest('dialog').close()" aria-label="Close">✕</button></header>
+<select aria-label="Category" id=cat24><option value=0>Cars</option><option value=1>Trucks</option><option value=2>Agricultural</option><option value=3>Buses</option><option value=4>Bicycles</option><option value=5>Special</option><option value=6>Horses</option></select>
+<select aria-label="Vehicle" id=model24></select>
+<canvas id=preview24 width=600 height=240></canvas>
+<div id=paint24></div><div id=stats24></div><div id=msg24 role=status></div><button id=drive24>Drive this vehicle</button></dialog>
+
+
+<div id="load40">Loading Middelkerke…</div>
+<script>@@include:inline/loader.js@@</script><script>@@include:inline/chunks.js@@</script><script>@@include:inline/inspector.js@@</script>
+<img id="clubLogo24" hidden alt="" src="data:image/png;base64,@@asset:club.png@@">
+<script>@@include:inline/boot.js@@</script>

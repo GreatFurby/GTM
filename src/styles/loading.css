@@ -1,0 +1,18 @@
+#load40:not([hidden]){position:fixed;inset:44% auto auto 50%;transform:translateX(-50%);background:#142538;padding:15px 22px;border-radius:20px;z-index:8}
+#lab40{position:fixed;inset:0;z-index:12;background:#263743;font:500 13px system-ui}
+#lab40 canvas{cursor:crosshair}
+#lab40 button{padding:9px 13px;background:#23384a;border:1px solid #53697a;font-size:13px;border-radius:8px}
+#lab40 button:hover{background:#36536a}
+#lab40 button:disabled{opacity:.5}
+#lab40 header,#lab40 aside,#lab40 footer{position:absolute;background:#0e1e2efa;color:#ebf3fa;border:1px solid #415667;border-radius:14px;box-shadow:0 6px 18px #15212b40;padding:10px}
+#lab40 header{top:12px;left:12px;display:flex;align-items:center;gap:6px;max-width:96vw;flex-wrap:wrap}
+#lab40 strong{padding:0 9px;color:#8ef0cd;letter-spacing:.07em;font-size:11px}
+#lab40 aside{right:12px;top:12px;width:min(330px,94vw);max-height:calc(100% - 24px);overflow:auto}
+#lab40 aside,#lab40 aside *{touch-action:pan-y}
+#lab40 pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font:12px/1.55 monospace;color:#cddce8;padding:0 6px}
+#lab40 details{padding:7px;line-height:2;cursor:pointer}
+#lab40 label{display:inline-block;width:50%}
+#lab40 input{accent-color:#7be6bf;vertical-align:middle}
+#lab40 footer{left:12px;bottom:12px;font-size:11px;pointer-events:none}
+#lab40 #go40{background:#72e0ba;color:#112c2a}
+@media(max-width:820px){#lab40 aside{top:auto;bottom:8px;right:3vw;max-height:34vh;width:94vw}#lab40 footer{bottom:38vh}#lab40 header{top:5px;left:5px;padding:5px}#lab40 strong{display:none}#lab40 button{padding:6px 9px}}

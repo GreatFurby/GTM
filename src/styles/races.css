@@ -1,0 +1,36 @@
+
+#rBtn{color:#ffda78;vertical-align:top}
+#rPanel,#rPanel *{touch-action:pan-y}
+#rPanel{background:#101f2e;color:white;border:1px solid #416079;width:min(420px,94vw);max-height:90dvh;border-radius:20px;padding:0 16px 16px;font-size:14px}
+#rPanel header{z-index:2;gap:8px}
+#rPanel #rBack{flex-shrink:0}
+.tabs61{display:flex;gap:6px;margin-bottom:12px}
+.tabs61 button{flex:1;padding:10px 4px}
+#rPanel .tabs61 [aria-pressed=true]{color:#87e6ff;border-color:#59d6ff;background:#134663}
+#report61{font-variant-numeric:tabular-nums}
+#report61 label{display:flex;align-items:center;justify-content:space-between}
+#report61 select{background:#192f42;color:white;font:inherit;border:1px solid #416079;border-radius:10px;padding:10px;min-width:45%}
+#report61 table{width:100%;border-spacing:0;font-size:clamp(11px,3.35vw,13px);margin-bottom:10px}
+#report61 td,#report61 th{padding:7px 2px;text-align:right;border-bottom:1px solid #30495c}
+#report61 th:first-child{text-align:left;color:#c3d6e5}
+#report61 tr>:nth-child(2){color:#73ddff}
+#report61 tr:nth-child(even){background:#192f42}
+#report61 .plus61{color:#ffda78}
+#report61 p,#note61{font:500 12px/1.45 system-ui;color:#bad0df}
+#report61 h3{margin:18px 0 4px}
+#testing53 #number61,#testing53 #traffic61{min-width:110px;min-height:40px;padding:8px}
+
+#rPanel::backdrop{background:#040d18aa}
+#rPanel header,#rPanel .row52{display:flex;justify-content:space-between;align-items:center}
+#rPanel header{position:sticky;top:0;padding:14px 0;background:#101f2e;font-size:20px}
+#rPanel p{color:#bdcfdf;font-weight:500;line-height:1.45;margin:0 0 14px}
+#rPanel .row52{width:100%;margin-top:6px;border:1px solid #30495c;border-radius:12px;padding:11px;background:#192f42;text-align:left;font-size:14px;gap:6px}
+#rPanel .active52{border-color:#57d3ff;background:#134663}
+#rPanel small{color:#bdd3e4;margin-top:3px;font-size:12px}
+#rPanel .row52 div+div{text-align:right;color:#7ad9ff;white-space:nowrap}
+#rPanel .row52 div+div small,.summary52{color:#ffda78}
+#leave52{background:#a73732;width:100%;font-size:14px}
+#rHud{position:fixed;pointer-events:none;top:var(--t);left:50%;transform:translateX(-50%);background:#091b2eed;padding:8px 13px;border-radius:12px;text-align:center;line-height:1.55;font:700 14px/1.5 system-ui;font-variant-numeric:tabular-nums}
+#rNav{color:#6ddaff}
+@media(max-width:680px){#rHud{top:calc(var(--t) + 116px);font-size:12px;padding:5px 8px;white-space:nowrap}}
+@media(max-height:500px){#rHud{top:var(--t);font-size:11px;padding:4px 7px}}

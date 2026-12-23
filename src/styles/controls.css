@@ -1,0 +1,28 @@
+#menu #options56{margin-top:10px;border:1px solid #406078;background:#162b3c;border-radius:12px;padding:10px 12px}
+#options56 summary{cursor:pointer;color:#89e1ff;padding:4px 0}
+#menu #options56 select{color:white;min-height:38px;min-width:120px;padding:5px}
+#menu #options56 label{padding:4px 0;font-size:13px}
+#help56{font:500 12px/1.5 system-ui;color:#c4dcea;margin:8px 0}
+#restore56{width:100%}
+body.small56{--p:clamp(44px,14vmin,68px)}
+body.large56{--p:clamp(60px,22vmin,108px)}
+#steerPad56{display:none;position:fixed;left:var(--l);bottom:var(--b);gap:6px}
+.touch.buttons56 #steerPad56{display:flex}
+.buttons56 #zone{display:none}
+#steerPad56 button{width:min(var(--p),19vw);height:var(--p);font-size:26px;padding:0;border-radius:24%}
+#steerPad56 button.active{background:#ffbf65;color:#13222b}
+.touch.swipe56 #pedals{display:grid;grid-template-columns:repeat(2,var(--p));gap:5px 8px}
+.swipe56 #pedals #drift{grid-area:1/2;width:var(--p);height:calc(var(--p)*.78);border-radius:18px 18px 6px 6px}
+.swipe56 #pedals #gas{grid-area:2/2;width:var(--p);height:calc(var(--p)*1.22);border-radius:6px 6px 18px 18px}
+.swipe56 #pedals #brake{grid-area:2/1;width:var(--p)}
+.swipe56 #gas:before{content:'▲';display:block;color:#9cf4df;font-size:14px}
+#gas.auto56{border-color:#87edc7;background:#175746e6}
+@media(orientation:portrait){
+.touch.swipe56 #pedals{grid-template-columns:var(--p)}
+.swipe56 #pedals #drift{grid-area:2/1}
+.swipe56 #pedals #gas{grid-area:3/1}
+.swipe56 #pedals #brake{grid-area:1/1}
+}
+#steerPad56 button{font-size:0}
+#steerPad56 button::before{content:'';display:inline-block;width:14px;height:14px;border:solid currentColor;border-width:0 4px 4px 0;transform:translateX(15%) rotate(135deg)}
+#steerPad56 #right56::before{transform:translateX(-15%) rotate(-45deg)}

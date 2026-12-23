@@ -1,0 +1,30 @@
+#hud,.touch #hud{padding:6px;display:grid;gap:4px;line-height:1.2;background:#091b2eee}
+#hud #skyHud40{margin:0;padding:2px 6px;background:none;text-align:center;font:700 15px system-ui;font-variant-numeric:tabular-nums}
+#hud #menuToggle{font-size:13px;border-radius:8px;min-height:36px;border-color:#446279;padding:6px;background:#1a374e}
+#menu,#menu *{touch-action:pan-y}
+#menu{margin:auto;position:fixed;inset:0;color:white;background:#101f2e;border:1px solid #416079;width:min(380px,94vw);max-height:90dvh;padding:0 16px 16px;border-radius:20px;font-size:14px}
+#menu::backdrop{background:#040d18aa}
+#menu header,#menu footer,.legend53{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#menu header{position:sticky;top:0;background:#101f2e;padding:14px 0;font-size:20px;z-index:2}
+#menu footer{margin-top:14px;border-top:1px solid #375063;padding-top:12px;color:#90b3c9}
+#menu button,#menu select{border:1px solid #406078;background:#192f42;border-radius:10px;font-size:13px}
+#menu button:hover,#rPanel button:hover{border-color:#6ddaff;background:#214662}
+#menu .choice53{width:100%;margin:4px 0;padding:14px;text-align:left;font-size:17px}
+#menu .choice53:before{content:'›';float:right;font-size:22px}
+#menu .choice53 small{font-size:12px;color:#c0d4df;margin-top:3px}
+#menu #rBtn{color:#ffda78}
+#testing53 #ai55{padding:9px 12px;color:#ffda78;font-weight:bold;min-width:110px;min-height:40px}
+#hint55{color:#bad0df;font:500 12px/1.45 system-ui;padding-bottom:8px;border-bottom:1px solid #ffffff27}
+#testing53 nav{display:grid;grid-template-columns:1fr 1fr}
+#testing53 label{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+#testing53 #time40{touch-action:none}
+#testing53 #sky40 button{font-size:12px;min-height:36px}
+#testing53 #sky40 button.on{background:#ffcb77;color:#14202b}
+#testing53 a{display:block;color:#abc8dc;font-weight:500;font-size:12px;margin:18px 0 2px}
+#course53{position:static;display:block;width:100%;height:auto;border-radius:12px;border:1px solid #39596c}
+.legend53{margin:8px 0 16px;font-size:12px;color:#dff5ff}
+.legend53 span:first-child{color:#61edb4}
+.legend53 span:nth-last-child(2):not(:first-child){color:#ff937b}
+#rPanel #set53{display:block;width:100%;background:#146893;border-color:#64ccff;font-size:15px}
+#rPanel .summary52{margin:10px 0}
+@media(max-width:680px) and (orientation:portrait){#rHud{top:calc(var(--t) + 93px);left:var(--l);transform:none}}
