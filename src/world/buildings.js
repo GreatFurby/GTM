@@ -500,7 +500,7 @@ function house(p, lens) {
       g.fillStyle = '#402928'
       g.fillRect(-.32, -.25, .64, .48)
       g.restore()
-      if (rnd(seed * 641) < .25) {
+      if (lens!==Infinity && rnd(seed * 641) < .25) {
         const phase = (tick13 / 1000 + seed * 137) % 32
         if (phase < 7.25 && inside(p, x + (u - x) / scale, y + (v - y) / scale))
           smoke = [u, v, scale, phase]

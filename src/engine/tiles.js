@@ -179,7 +179,7 @@ function render17(fields, w, h, z) {
     t = Math.floor((y - ry) / 100),
     b = Math.floor((y + ry) / 100)
   cap17 = Math.max(12, (r - l + 2) * (b - t + 2))
-  const d = innerWidth * innerHeight > 5000000 ? 2 : innerWidth * innerHeight > 2400000 ? 3 : 4
+  const d = player.m.spider || innerWidth * innerHeight > 5000000 ? 2 : innerWidth * innerHeight > 2400000 ? 3 : 4
   if (detail17 !== d) {
     detail17 = d;
     atlas.clear()

@@ -32,13 +32,16 @@ function frame(now) {
       restartTerrain()
     }
   }
-  let dt = clip24((now - last) / 1000 || .016, .0001, .035);
+  const elapsed = (now - last) / 1000 || .016
+  let dt = clip24(elapsed, .0001, .035);
   last = now;
   const safe99=[x,y];weatherStep40(dt);
+  const mech=player.m.spider&&!bench
+  const range=mech?Math.hypot(innerWidth,innerHeight)/(2*driveZoom(0))+55:Math.hypot(innerWidth, innerHeight) / 7 + 24 + cam.off + (player.m.extra93?length24(player.m):0)
   let roads = nearRoads(15).filter(r => !r.fixed && !r.lowerT && x + 15 >= r.l17 && x - 15 <= r.r17 && y + 15 >= r.t17 && y - 15 <= r
     .b17),
-    buildings = nearBuildings(Math.hypot(innerWidth, innerHeight) / 7 + 24 + cam.off + (player.m.extra93?length24(player.m):0)),
-    fields = nearFields(Math.hypot(innerWidth, innerHeight) / 7 + 24 + cam.off + (player.m.extra93?length24(player.m):0));
+    buildings = nearBuildings(range),
+    fields = nearFields(range);
   let on = !bankT&&(pumpSample89(x,y).d<2 || !!deck19 || paved652(x, y) || roads.some(r => r.p.some((p, i) => i && dist(p, r.p[i - 1]) < r.w / 2 + 2))),
     speed = Math.hypot(vx, vy),
     forward = vx * Math.cos(a) + vy * Math.sin(a),
@@ -49,14 +52,21 @@ function frame(now) {
   const m24 = player.m,
     sand30Grip = on || m24.monster ? 1 : sandGrip30(fields),
     traction24 = on ? 1 : m24.dirt * sand30Grip
-  a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
+  if(!mech)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
   const throttle = touch56.update(race52.running && !sink && !bench) || held("gas") || keys.ArrowUp || keys.w,
     down = held("brake") || keys.ArrowDown || keys.s
   if((player.m.bike&&throttle||player.m.horse&&speed>.15)&&!player.fall82)player.pedal82=(player.pedal82||0)+dt*(3+speed*.7);
   gearbox25(player, speed, dt, throttle || down, forward < -.5)
   audio?.update(speed, on, throttle && forward >= 0 || down && forward < 0, down && forward > 0 || throttle && forward < 0,
     drift, Math.abs(-vx * Math.sin(a) + vy * Math.cos(a)))
-  if (!bench && air20) fly20(dt, buildings, fields, roads, now);
+  if(mech){
+    // Keep walking at real speed on slower displays without making the
+    // regular vehicle physics take oversized collision steps.
+    const duration=clip24(elapsed,.0001,.1),steps=Math.ceil(duration/.035)
+    for(let i=0;i<steps;i++)spider.step(duration/steps,steer,throttle,down,drift,buildings,fields)
+    if(!depth)buildings=buildings.filter(p=>!spider.destroyed(p))
+  }
+  else if (!bench && air20) fly20(dt, buildings, fields, roads, now);
   else if (!bench && !sink && player.fall82) bikeRecover82(dt);
   else if (!bench && !sink && !race52.locked) {
     ;[vx,vy]=engine57(player,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip,dt,deck19)
@@ -70,6 +80,7 @@ function frame(now) {
     const gap = driveZoom(speed) - zoom
     zoom += gap * (1 - Math.exp(-dt * (1.5 + Math.min(1.5, Math.abs(gap) * .5))))
   }
+  if(mech)zoom=driveZoom(speed)
   z = zoom / (1 + Math.max(0,altitude20()) * .024);
   sync24();
   if (!bench) {
@@ -154,7 +165,9 @@ function frame(now) {
   parkLifeDraw69(viewW,viewH,z);
   gravesDraw100(viewW,viewH,z,now);
   shrubsDraw69(viewW,viewH,z);
-  if (depth) city(buildings, viewW, viewH, z);
+  if(mech)spider.ground()
+  if(mech&&depth)spider.town(viewW,viewH,z)
+  else if (depth) city(buildings, viewW, viewH, z);
   else roadside(viewW, viewH, z);
   storePaint40(viewW, viewH, z);
   fuelPaint40(viewW, viewH, z);
@@ -176,6 +189,8 @@ function frame(now) {
     try{renderCars24(true,viewW,viewH,z);cycleDraw86(true,viewW,viewH,z);race52.cars(true)}
     finally{tubePassU=false}
   }
+  if(mech)spider.draw()
+  else {
   vehicle20(now);
   if (sink) {
     const p = Math.min(1, Math.max(0, (now - sink.start - 700) / 2250))
@@ -186,17 +201,25 @@ function frame(now) {
   g.restore();
   if(player.fall82){const f=player.fall82;g.save();if(f.t<.8){g.translate(f.rx,f.ry);g.rotate(f.heading);g.scale(1.6,.8);g.translate(-f.rx,-f.ry)}pedDraw40({u:f.rx,v:f.ry,h:f.heading,phase:f.phase,look:f.look,state:f.t<.8?'idle':'walk'});g.restore()}
   if(!deck19?.tunnelT)flyingGullsPaint40();
+  }
   debris25();
   effects13();
   g.restore();
   if(!deck19?.tunnelT)weatherDraw40(w, h, z, shake20, now);
+  if(mech&&weather40.look.nightness>.1){
+    g.save()
+    g.translate(w/2+shake20*Math.sin(now*.145),h/2+shake20*Math.cos(now*.12))
+    g.rotate(heading);g.scale(z,z);g.translate(-cam.x,-cam.y)
+    spider.lights()
+    g.restore()
+  }
   if (scale17 < 1) {
     g = screen17;
     g.drawImage(world17, 0, 0, w, h)
   }
   race52.overlay(w,h,z,heading);mini(w, h, roads);
   speedometer(w, h, Math.hypot(vx, vy) * 3.6);
-  document.querySelector('#s').textContent = sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
+  document.querySelector('#s').textContent = mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
       (bench.start ?? now))) / 1000) + 's' : air20 ? 'AIR · ' + air20.h.toFixed(1) + ' m' : bankT?'EMBANKMENT':deck19 ? (deck19.tunnelT?'TUNNEL · ':'BRIDGE · ') +
     altitude20().toFixed(1) + ' m' : under19 ? 'UNDER BRIDGE' : on ? 'ROAD' : 'OFF ROAD';
   requestAnimationFrame(frame)

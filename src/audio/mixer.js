@@ -189,14 +189,43 @@ function enableAudio() {
             [cyl, idle, red, , deep] = motors25[id]
           const doppler = clip24(343 / (343 + radial), .78, 1.29)
           const pitch = (o.rpm || idle) * cyl / 120 * doppler * (cyl >= 8 ? .5 : 1)
-          const vol = (1 - d / 92) ** 2 / (1 + d * .062) * (id >= 7 ? 1.48 : 1) * (o.change ? .56 : 1)
+          const vol = (1 - d / 92) ** 2 / (1 + d * .062) * (id >= 7 ? 1.48 : 1) * (o.change ? .56 : 1) * (player.m.spider ? .22 : 1)
           slot.pan.pan.setTargetAtTime(clip24(dx / Math.max(10, d), -.96, .96), t, .055)
           slot.low(pitch * .5, 240, .15 * vol * deep)
           slot.motor(pitch, 140 + pitch * .92, .096 * vol)
           slot.hiss(0, 520 + o.speed * 31, vol * Math.min(.065, o.speed * .002))
         }
       }
+      // Decode the two recorded cues once, only when the mech is selected.
+      const mechClips={},lastCue={},playing=new Set()
+      let decoding=false
+      function prepareMech(){
+        if(decoding)return
+        decoding=true
+        for(const [name,data] of Object.entries({lift:'@@asset:mech-lift.wav@@',impact:'@@asset:mech-impact.wav@@'})){
+          const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
+          ctx.decodeAudioData(bytes.buffer).then(buffer=>mechClips[name]=buffer)
+            .catch(()=>console.warn('Cannot decode Spidermech '+name))
+        }
+      }
+      function mechCue(name,side,heavy=false){
+        const buffer=mechClips[name],now=ctx.currentTime
+        if(!buffer||muted||ctx.state!=='running'||now<lastCue[name])return
+        // A whole bank of pistons can land within a few milliseconds.
+        lastCue[name]=now+(heavy ? .48 : .14)
+        const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner()
+        source.buffer=buffer
+        source.playbackRate.value=heavy ? .58 : name==='lift' ? 1.04 : .8+side*.045
+        gain.gain.value=heavy ? 1.15 : name==='lift' ? .26 : .64
+        pan.pan.value=heavy?0:side*.42
+        source.connect(gain);gain.connect(pan);pan.connect(master)
+        playing.add(source)
+        source.onended=()=>playing.delete(source)
+        source.start(now,name==='lift' ? .46 : 0)
+      }
       audio = {
+        mechCue,
+        stopMech(){for(const source of playing)source.stop();playing.clear()},
         ctx,
         master,
         noise,
@@ -206,6 +235,15 @@ function enableAudio() {
           const t = ctx.currentTime,
             k = Math.min(1, speed / 48),
             load = gas && !drifting && !player.change ? 1 : 0
+          if(player.m.spider){
+            prepareMech()
+            if(active26)active26.gain.gain.setTargetAtTime(0,t,.015)
+            turbo(600,2000,0);squeal(800,2000,0);rubber(0,1000,0);road(0,550,0);wind(0,650,0)
+            rainHiss(0,2300,weatherRain25*.1);rainLow(0,560,weatherRain25*.075)
+            previousBrake=false
+            trafficSound(t)
+            return
+          }
           if(player.m.horse){
             if(active26)active26.gain.gain.setTargetAtTime(0,t,.015);
             turbo(600,2000,0);squeal(800,2000,0);rubber(0,1000,0);road(0,550,0);wind(0,650,.008*Math.min(1,speed/12));rainHiss(0,2300,weatherRain25*.1);rainLow(0,560,weatherRain25*.075);trafficSound(t);

@@ -33,6 +33,7 @@ function overlap24(A, B) {
 }
 
 function contact24(o, b) {
+  if(o.m?.spider||b.m?.spider)return
   if (Math.abs(o.z - b.z) > 1.65 || Math.abs(o.x - b.x) > 35 || Math.abs(o.y - b.y) > 35) return
   for (const A of parts24(o))
     for (const B of parts24(b)) {

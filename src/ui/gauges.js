@@ -73,6 +73,7 @@ function mini(w, h, roads) {
   g.stroke();
   g.clip()
   map17(scale);race52.mini(scale)
+  if(player.m.spider)spider.mini(scale)
   g.fillStyle = '#14202b';
   g.fillRect(-half + 6, -half + 6, 21, 21)
   g.fillStyle = 'white';

@@ -1,5 +1,5 @@
 function gearbox25(o, speed, dt, gas, reverse = false) {
-  if(o.m.bike||o.m.horse){o.gear=o.change=o.rpm=0;return}
+  if(o.m.bike||o.m.horse||o.m.spider){o.gear=o.change=o.rpm=0;return}
   const id = family25[o.m.i],
     [cyl, idle, red, gears] = motors25[id]
   const ratio = Math.min(1, speed * 3.6 / o.m.max)

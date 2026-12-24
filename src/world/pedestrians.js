@@ -512,7 +512,7 @@ function pedestriansStep40(dt, now, w, h, z) {
   }
 
   const movers = []
-  if (!air20 && !sink) {
+  if (!air20 && !sink && !player.m.spider) {
     const [pvx, pvy] = velocity25(player)
     movers.push({
       c: player,
@@ -563,6 +563,14 @@ function pedestriansStep40(dt, now, w, h, z) {
     }
     if (o.state !== 'dodge' && threat) pedStartDodge40(o, threat.c, threat.cvx, threat.cvy)
 
+    o.fleeing=player.m.spider&&Math.hypot(o.u-x,o.v-y)<230
+    if(o.fleeing&&(o.state==='idle'||o.state==='walk'||o.state==='crossWait')){
+      o.state='walk'
+      o.pauseT=3
+      const heading=pedPos40(o.path,o.idx,o.s)[2]
+      const [u,v]=spider.threat(o.u,o.v)
+      o.dir=(o.u-u)*Math.cos(heading)+(o.v-v)*Math.sin(heading)>0?1:-1
+    }
     if (o.state === 'dodge') {
       o.dodgeT += dt
       const step = o.sprint * dt
@@ -684,11 +692,12 @@ function pedestriansStep40(dt, now, w, h, z) {
         o.state = 'idle'
         o.idleT = 1.3 + Math.random() * 3.2
       } else {
-        const crossing = pedFindCross40(o, o.walkSpeed * dt);
+        const pace=o.fleeing?o.sprint:o.walkSpeed
+        const crossing = !o.fleeing&&pedFindCross40(o, pace * dt);
         if (crossing && Math.random() < .65) {
           o.cross=crossing; o.state='crossWait';
         } else {
-        const pr = pedArc40(o.path, o.idx, o.s, o.dir, o.walkSpeed * dt),
+        const pr = pedArc40(o.path, o.idx, o.s, o.dir, pace * dt),
           pp = pedPos40(o.path, pr.idx, pr.s)
         if (pedFree40(pp[0], pp[1], .26)) {
           o.idx = pr.idx
@@ -697,7 +706,7 @@ function pedestriansStep40(dt, now, w, h, z) {
           o.u = pp[0]
           o.v = pp[1]
           o.h += pedWrap40(pp[2] + (o.dir < 0 ? Math.PI : 0) - o.h) * Math.min(1, dt * 9)
-          o.phase += dt * o.walkSpeed * 4.4
+          o.phase += dt * pace * 4.4
         } else {
           o.dir = -o.dir
           o.state = 'idle'
@@ -726,7 +735,7 @@ function pedOval40(x, y, a, b, col, ang = 0) {
 }
 
 function pedDraw40(o) {
-  const running = o.state === 'dodge',
+  const running = o.state === 'dodge'||o.fleeing,
     moving = running || o.state === 'walk' || o.state === 'recover' || o.state === 'cross',
     stride = moving ? Math.sin(o.phase) * (running ? .52 : .28) : 0,
     look = o.look

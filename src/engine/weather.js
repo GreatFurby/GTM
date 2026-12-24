@@ -408,7 +408,7 @@ function drawRipples40(w, h, z, shake20, now) {
 
 function drawWindowLights40(w, h, z) {
   const level = weather40.look.windows
-  if (!depth || level < .02) return
+  if (!depth || level < .02 || player.m.spider) return
   const cx = cam.x,
     cy = cam.y,
     rx = w / (2 * z) + 12 + cam.off,

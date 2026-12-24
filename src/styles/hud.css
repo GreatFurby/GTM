@@ -52,3 +52,9 @@
 #drivingMap footer span{padding-left:4px;font-size:13px}
 @media(max-width:480px){#drivingMap footer{flex-wrap:wrap}#drivingMap footer span{flex-basis:100%}#drivingMap footer button{flex:1}}
 @media(max-height:460px){#drivingMap form,#drivingMap footer{padding:4px}#drivingMap aside button{min-height:32px}}
+#mechSlam{position:fixed;left:var(--l);top:45%;background:#492016ed;border:1px solid #ffac54;color:#ffda8b;font-size:12px;z-index:1}#mechSlam:disabled{background:#122432dd;color:#e3eff7;border-color:#7893a7}
+#mechNews{position:fixed;top:var(--t);left:50%;transform:translateX(-50%);white-space:pre-line;text-align:center;padding:6px 12px;border:1px solid #ef9547;border-radius:9px;background:#1a202bea;color:#fff4d9;font:700 12px/1.45 system-ui;pointer-events:none}
+#mechNews::first-line{color:#ffb455;letter-spacing:1px}
+body:has(#rHud:not([hidden])) #mechNews{top:calc(var(--t) + 60px)}
+@media(max-width:630px){#mechNews{font-size:10px;padding:4px;max-width:42vw}#mechSlam{font-size:10px;padding:5px}}
+@media(max-height:490px){#mechSlam{top:30%}}

@@ -96,7 +96,9 @@ function extend24(o) {
       if (o.m.horse && (n.k >= 4 || n.v > 70/3.6) || n.k === 5 && o.m.category === 2 || n.k === 1 && (o.m.bus ? n.r.w < 7 : o.m.T) || n.r.w < o.B + (o.m.bus ? 2.8 : 2)) continue
       const dot = e.c * n.c + e.s * n.s
       if (dot < -.78 || o.m.T && dot < -.18 || o.m.bus && dot < -.35) continue
-      const score = (n.next.length ? 1 : .03) * rand24() * (1 + (dot > .85 ? .86 : 0) + (n.k === e.k ? .4 : 0) + (n.r === e
+      const escape = player.m.spider && Math.hypot(n.X-x,n.Y-y)<320 ?
+        ((n.X-x)*n.c+(n.Y-y)*n.s>0?5:.15) : 1
+      const score = escape * (n.next.length ? 1 : .03) * rand24() * (1 + (dot > .85 ? .86 : 0) + (n.k === e.k ? .4 : 0) + (n.r === e
         .r ? .35 : 0))
       if (score > best) {
         pick = n;
@@ -418,7 +420,8 @@ function sense24(o, all) {
     m = o.m,
     c = Math.cos(o.a),
     s = Math.sin(o.a),
-    pace = Math.min(m.horse ? (m.carriage ? 5.5 : 7.5) : m.max / 3.6, e.v * o.factor)
+    panic = player.m.spider && Math.hypot(o.x-x,o.y-y)<270,
+    pace = Math.min(m.horse ? (m.carriage ? 5.5 : 7.5) : m.max / 3.6, e.v * o.factor * (panic?1.55:1))
   let want = pace,
     clear = 0,
     straight = true,
@@ -516,7 +519,11 @@ function sense24(o, all) {
       1.5 * m.brake))
     if (gap < 1.6) want = 0
   }
-  want = Math.min(want, signalSpeed40(o, performance.now()));
+  if(!panic)want = Math.min(want, signalSpeed40(o, performance.now()));
+  else if(spider.blocked(o)){
+    want=0
+    if(o.speed<1&&!o.reverse27&&!o.tail){o.reverse27=6;o.backTurn27=o.style>.5 ? .45 : -.45}
+  }
   // Give pedestrians already using a crossing room to finish.
   for (const p of people40) {
     if (p.state !== 'cross') continue;
@@ -582,7 +589,7 @@ function traffic24(dt, now, w, h, z) {
   if(race52.noTraffic61){cars24.length=0;return}
   const radius = Math.hypot(w, h) / (2 * z),
     cap = Math.ceil(density24[count24] * trafficFactor40(weather40.minutes)),
-    all = sink||race52.results ? [...race52.vehicles()] : [player, ...race52.vehicles()]
+    all = sink||race52.results||player.m.spider ? [...race52.vehicles()] : [player, ...race52.vehicles()]
   for (let i = cars24.length - 1; i >= 0; i--) {
     const o = cars24[i],
       D = Math.hypot(o.x - x, o.y - y)
@@ -600,6 +607,8 @@ function traffic24(dt, now, w, h, z) {
     o.cool -= dt;
     o.hold -= dt
     if (o.think <= 0) {
+      if(player.m.spider&&D<270&&!o.fleeing){o.route.length=1;o.fleeing=true}
+      if(!player.m.spider||D>320)o.fleeing=false
       extend24(o);
       sense24(o, all.concat(cyclists86));
       o.think = D > 240 ? .32 : D > 110 ? .15 : .07
@@ -707,7 +716,7 @@ function cyclePack88(o,e,oncoming,t){const edge=Math.max(0,e.w/2-o.B/2-.12),oute
 function cycleHeight86(o){const e=o.route[0];let b=e.r?roadDeck63(e.r,o.x,o.y):bridges19.find(b=>b.path70&&b.source70===e.id);o.z=0;if(b){const p=project19(b,o.x,o.y);if(p.d<b.rail+1)o.z=height20(b,p.s)}}
 function cycleStep86(dt,now,w,h,z){if(race52.noTraffic61){cyclists86.length=0;return}cycleBuild86();const radius=Math.hypot(w,h)/(2*z),hour=weather40.minutes/60,night=hour<6||hour>=21;const urban=urban24.get(cell24(x,y))||0,cap=count24===0?0:Math.min(45,Math.round((night?5:18+Math.min(15,urban))*count24/2));
  if(now>cycleSpawn86&&cyclists86.length<cap){cycleSpawn86=now+650;const candidates=[];for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)for(const q of cycleBins86.get(cell24(x+i*128,y+j*128))||[]){const e=q.e,D=Math.hypot(e.X+e.c*q.d-x,e.Y+e.s*q.d-y);if(D>radius+35&&D<radius+270)candidates.push(q)}if(candidates.length){let q=candidates[Math.random()*candidates.length|0];for(let i=0;i<4&&!q.e.path;i++){const t=candidates[Math.random()*candidates.length|0];if(t.e.path)q=t}const e=q.e,club=!night&&!e.path&&e.k>=2&&Math.random()<.30,group=club?6+(Math.random()*11|0):Math.random()<.27?2:1,model=club?25:Math.random()<.65?22:Math.random()<.7?24:23,color=Math.random()*6|0,pace=club?9+Math.random()*2:3.6+Math.random()*2.5;const route=[e];while(route.length<80&&route.reduce((a,b)=>a+b.L,0)<450){const n=cycleNext86(route.at(-1));if(!n)break;route.push(n)}const pack=club?{wide:Math.random()<.30,phase:Math.random()*6}:null,cols=club?Math.max(1,Math.min(pack.wide?4:3,Math.floor((e.w*(pack.wide?.8:.48))/.85))):1;for(let i=0;i<Math.min(group,cap-cyclists86.length+ i);i++){let D=q.d+Math.floor(i/cols)*3.1+(club?(i%cols)*.38:0),j=0;while(j<route.length-1&&D>route[j].L){D-=route[j].L;j++}if(D>route[j].L)break;const m=fleet[model],o={m,L:m.L,B:m.B,color:club?color:Math.random()*6|0,route:route.slice(j),d:D,extra:0,speed:pace,pace,a:route[j].a,z:0,pedal82:Math.random()*6,club,avoid:0,pack88:pack,col88:i%cols,cols88:cols};if(club)o.packOffset88=cyclePack88(o,route[j],false,0);[o.x,o.y]=cyclePose86(o);cycleHeight86(o);if(Math.hypot(o.x-x,o.y-y)>radius+20&&!cyclists86.some(b=>(club&&b.pack88===pack?contact24(o,b):Math.hypot(b.x-o.x,b.y-o.y)<2))&&!cars24.some(b=>contact24(o,b)))cyclists86.push(o)}}}
- for(let i=cyclists86.length-1;i>=0;i--){const o=cyclists86[i];if(Math.hypot(o.x-x,o.y-y)>radius+420||o.dead){cyclists86.splice(i,1);continue}const e=o.route[0];let want=Math.min(o.pace,signalSpeed40(o,now));let threat=null;for(const b of [player,...cars24]){if(Math.abs(b.z-o.z)>1.65)continue;const dx=b.x-o.x,dy=b.y-o.y,D=Math.hypot(dx,dy);if(D>18)continue;const f=dx*e.c+dy*e.s,l=dy*e.c-dx*e.s;if(f>0&&Math.abs(l)<(b.B+o.B)/2+.5)want=Math.min(want,Math.max(0,(f-b.L/2-2)*1.3));if(D<9&&b.speed>2&&Math.cos(b.a-Math.atan2(-dy,-dx))>.5)threat=b;const hit=contact24(o,b);if(hit&&!o.fall){cycleImpact87(o,b,hit);if(o.fall)break;want=0}}
+ for(let i=cyclists86.length-1;i>=0;i--){const o=cyclists86[i];if(Math.hypot(o.x-x,o.y-y)>radius+420||o.dead){cyclists86.splice(i,1);continue}const e=o.route[0];const fleeing=player.m.spider&&Math.hypot(o.x-x,o.y-y)<210;let want=fleeing?(spider.blocked(o)?0:o.pace*1.45):Math.min(o.pace,signalSpeed40(o,now));let threat=null;for(const b of player.m.spider?cars24:[player,...cars24]){if(Math.abs(b.z-o.z)>1.65)continue;const dx=b.x-o.x,dy=b.y-o.y,D=Math.hypot(dx,dy);if(D>18)continue;const f=dx*e.c+dy*e.s,l=dy*e.c-dx*e.s;if(f>0&&Math.abs(l)<(b.B+o.B)/2+.5)want=Math.min(want,Math.max(0,(f-b.L/2-2)*1.3));if(D<9&&b.speed>2&&Math.cos(b.a-Math.atan2(-dy,-dx))>.5)threat=b;const hit=contact24(o,b);if(hit&&!o.fall){cycleImpact87(o,b,hit);if(o.fall)break;want=0}}
  if(o.fall){const f=o.fall;f.t+=dt;if(f.slide>0){const step=Math.min(f.slide,dt*Math.max(1,f.slide*2.8));o.x+=f.ux*step;o.y+=f.uy*step;f.slide-=step;o.a+=f.spin*dt;f.spin*=Math.exp(-dt*3);for(const b of [player,...cars24]){const h=contact24(o,b);if(h){o.x-=h.i*(h.d+.04);o.y-=h.j*(h.d+.04);f.slide=0}}}if(f.t>.8){const dx=o.x-f.rx,dy=o.y-f.ry,D=Math.hypot(dx,dy);if(D>.15){f.rx+=dx/D*Math.min(D,dt*1.6);f.ry+=dy/D*Math.min(D,dt*1.6)}else if(f.t>1.8&&!threat&&f.slide<.15&&! [player,...cars24].some(b=>contact24(o,b))){delete o.fall;o.speed=0}}continue}
  for(const b of cyclists86){if(b===o)continue;const dx=b.x-o.x,dy=b.y-o.y,f=dx*e.c+dy*e.s,l=dy*e.c-dx*e.s;if(f>0&&f<6&&Math.abs(l)<.8)want=Math.min(want,Math.max(0,b.speed+(f-2.7)*1.4))}
  if(o.club){const oncoming=[player,...cars24].some(b=>{const dx=b.x-o.x,dy=b.y-o.y;return Math.abs(b.z-o.z)<1.65&&dx*e.c+dy*e.s>0&&Math.hypot(dx,dy)<35&&Math.cos(b.a-e.a)<-.5});const target=cyclePack88(o,e,oncoming,now);o.packOffset88+=(target-o.packOffset88)*Math.min(1,dt*1.8)}if(threat){o.avoid=1.5;want=Math.min(want,2.5)}else o.avoid=Math.max(0,o.avoid-dt);o.extra+=( (o.avoid?Math.min(1.6,e.w*.4):0)-o.extra)*Math.min(1,dt*3);o.speed+=clip24(want-o.speed,-dt*5,dt*1.8);const oldD=o.d,oldRoute=o.route.slice();o.d+=o.speed*dt;while(o.d>=o.route[0].L){if(o.route.length<2){const n=cycleNext86(o.route[0]);if(n)o.route.push(n);else{ o.dead=true;break}}o.d-=o.route[0].L;o.route.shift()}if(o.dead)continue;const [X,Y]=cyclePose86(o),dx=X-o.x,dy=Y-o.y,D=Math.hypot(dx,dy);if(D>.03){const a=Math.atan2(dy,dx);o.a+=wrap24(a-o.a)*Math.min(1,dt*7);const step=Math.min(D,dt*(o.speed+2));const oldX=o.x,oldY=o.y;o.x+=dx/D*step;o.y+=dy/D*step;for(const b of [player,...cars24]){const hit=contact24(o,b);if(hit){o.x=oldX;o.y=oldY;o.d=oldD;o.route=oldRoute;cycleImpact87(o,b,hit);o.speed=0;break}}}o.pedal82+=dt*o.speed*1.6;cycleHeight86(o);

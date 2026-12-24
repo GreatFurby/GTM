@@ -14,12 +14,14 @@ function preview24() {
   q.clearRect(0, 0, 600, 240);
   q.translate(300 + z * (len - m.L) / 2, 120);
   q.scale(z, z);
-  drawRig24(q, o)
+  if(m.spider)spider.preview(q,o)
+  else drawRig24(q, o)
   $('stats24').innerHTML = '<b>' + m.max + ' km/h</b> &nbsp; ' + (m.horse ? 'Horse powered · H: call' : m.bike ? 'Pedal powered · H: bell' : m.hp + ' HP &nbsp; ' + m.fuel + ' L') + '<br>' + len.toFixed(2) +
     ' × ' + m.B + ' m &nbsp; · &nbsp; ' + m.mass.toLocaleString('en') + ' kg<br>Acceleration ' + m.acc +
     ' m/s² &nbsp; · &nbsp; Brakes ' + m.brake + ' m/s²<br>Turn radius ' + m.radius + ' m &nbsp; · &nbsp; Off-road ' + Math
     .round(m.dirt * 100) + '%'
   $('msg24').textContent = ''
+  if(m.spider)$('stats24').innerHTML='<b>Spidermech · '+m.max+' km/h</b> · 120 m tall · 240 m stance<br>Turn in place · Space to anchor · F to slam<br>Leaving the mech restores the neighbourhood.'
   paint24.replaceChildren()
   if (m.club) return
   m.paint.forEach((v, i) => {
@@ -44,7 +46,10 @@ function models24() {
   preview24()
 }
 cat24.onchange = models24;
-model24.onchange = preview24
+model24.onchange = () => {
+  if(fleet[+model24.value].spider)paintId=0
+  preview24()
+}
 $('test24').onclick = () => {
   clearInputs();
   closeMenu();
@@ -62,17 +67,25 @@ $('drive24').onclick = () => {
   const o = make24(fleet[+model24.value], paintId, x, y, a);
   o.z = altitude20()
   const blocks = nearBuildings(Math.max(45,length24(o.m)+10))
-  if (air20 || sink || parkedNear74(o.x,o.y,length24(o.m)+10).some(b=>contact24(o,b)) || cars24.some(b => contact24(o, b)) || parts24(o).some(t => wall24(t, blocks) || deck19 && railClip24(
+  if (air20 || sink || !o.m.spider && (parkedNear74(o.x,o.y,length24(o.m)+10).some(b=>contact24(o,b)) || cars24.some(b => contact24(o, b)) || parts24(o).some(t => wall24(t, blocks) || deck19 && railClip24(
       t, deck19, false) || !deck19 && (
       obstacle24(t, true) ||
       nearby19(50).some(b => {
         let p = project19(b, t.x, t.y);
         return p.s > 0 && p.s < b.length && p.d < b.rail && height20(b, p.s) > .25 && !opening22(b, p, t.x, t.y)
-      })))) {
+      }))))) {
     $('msg24').textContent = 'No room here. Move to a clear stretch of road and try again.';
     return
   }
+  const switching = player.m.spider || o.m.spider
   player = o;
+  if(switching){
+    spider.reset()
+    deck19=bankT=null
+    restartTerrain()
+    zoom=driveZoom(0)
+    cam.snap=true
+  }
   vx = vy = 0;
   prevTrail = null;
   clearInputs();

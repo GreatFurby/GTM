@@ -27,6 +27,7 @@
   "vehicles/physics.js",
   "world/obstacles.js",
   "vehicles/traffic.js",
+  "vehicles/spider.js",
   "ui/garage.js",
   "world/clearance.js",
   "world/pedestrians.js",

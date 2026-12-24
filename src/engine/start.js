@@ -1132,6 +1132,6 @@ refreshWaterP(){water57=fields.filter(f=>f.color==='#537f91');waterCells58.clear
  }
 },holds:k=>!!gps&&!gps.streetGoal&&stream99.covers(gps.x,gps.y)&&gps.packs.has(k),hit61,get noTraffic61(){return race&&!race.traffic},reset61(){if(race&&!race.result&&race.time>=0)race.stats.recoveries++},get results(){return race?.result},age60,suppressed60,vehicles,near,tiles57,paint54,tick,overlay,mini,cars,end,get paused(){return panel.open||drivingMap.open},get running(){return !!race&&!race.result&&race.time>=0},get locked(){return race&&race.time<0}}
 })()
-const originalReset52=reset;reset=()=>{race52.end();originalReset52()}
+const originalReset52=reset;reset=()=>{race52.end();spider.reset();originalReset52()}
 layout();
 stream99.tick();requestAnimationFrame(frame)
