@@ -13,7 +13,8 @@ const drivingMap = (() => {
       <button>Search</button><button type="button" data-close>Close</button></form>
     <section><canvas aria-label="Street map"></canvas>
       <aside><button data-plus aria-label="Zoom in">+</button><button data-minus aria-label="Zoom out">−</button>
-      <button data-home aria-label="Centre on car">◎</button></aside>
+      <button data-home aria-label="Centre on car">◎</button>
+      <button data-rail aria-pressed="false">Rail</button></aside>
       <div data-results></div><small>© OpenStreetMap contributors · ODbL</small>
     </section>
     <footer><span role="status"></span><button data-stop>Disable GPS</button><button data-go>Navigate here</button></footer>`
@@ -95,6 +96,7 @@ const drivingMap = (() => {
       q.lineWidth=4;q.strokeStyle='#102632';q.strokeText(text,u,v)
       q.fillStyle=town?'#fff5cf':'#f0f7fc';q.fillText(text,u,v)
     }
+    if(showRail)railTraffic.map(q,px,py,z,caption)
     for(const [name,[u,v]] of Object.entries(streetGPS.towns))caption(name,px(u),py(v),true)
     for(const args of labels.reverse())caption(...args,false)
     function dot(u,v,color){
@@ -123,6 +125,13 @@ const drivingMap = (() => {
   panel.onclose=()=>{request++;clearInputs();trigger.blur();pointers.clear()}
   find('[data-close]').onclick=()=>panel.close()
   find('[data-home]').onclick=home
+  let showRail=false
+  find('[data-rail]').onclick=e=>{
+    showRail=!showRail
+    e.currentTarget.setAttribute('aria-pressed',String(showRail))
+    if(showRail&&z>.05)z=.025
+    message(showRail?'Tap a stop for GPS or a train for details. Yellow trams · Blue trains · Orange freight.':'Tap a street or search West Flanders.')
+  }
   stop.onclick=()=>{race52.stopGPS();chosen=null;message('GPS disabled.')}
   go.onclick=()=>{
     if(!chosen)return
@@ -132,6 +141,11 @@ const drivingMap = (() => {
   }
   function select(u,v,address){
     results.replaceChildren()
+    if(showRail&&!address){
+      const pick=railTraffic.pick(u,v,14/z)
+      if(pick?.message){chosen=null;return message(pick.message)}
+      if(pick){address=pick;u=pick.x;v=pick.y}
+    }
     chosen=streetGPS.nearest(u,v,address?300:Math.min(250,18/z+5),false,address?streetGPS.normalize(address.street):'')
     if(!chosen)return message('No public road here. Try a nearby street.')
     chosen.name=address?.name||[stream99.townAt(chosen.x,chosen.y),chosen.name||'Selected road'].join(', ')

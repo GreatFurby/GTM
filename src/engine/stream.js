@@ -428,6 +428,10 @@ function* sceneryV(staged,extra){
  }
  for(const r of extra)if(!r.hiddenQ&&r.layerQ==='0'&&!r.bridgeR)for(const p of r.p)levelR.add(p.join(','))
  const tools={
+  farmyard(f){
+   if(!f.closed)return false
+   tools.decorate({...f,farmyard:true},farmyards.ground)
+  },
   decorate(f,draw){terrain.push({...f,draw})},
   cemetery(f){
    if(!f.closed)return false;
@@ -563,7 +567,8 @@ function* sceneryV(staged,extra){
    if(f.id<0||f.t.tunnel&&f.t.tunnel!=='no'||f.p.length<2||f.t.location==='underground')return false
    const deckR=!!f.t.bridge&&f.t.bridge!=='no'
    const atGradeR=!deckR&&(!f.t.layer||f.t.layer==='0')?f.p.filter(p=>levelR.has(p.join(','))):[]
-   if(deckR||atGradeR.length)railListR.push({...f,deckR,atGradeR})
+   const streetRail=f.t.railway==='tram'&&(!f.t.layer||f.t.layer==='0')
+   if(deckR||streetRail||atGradeR.length)railListR.push({...f,deckR,atGradeR,streetRail})
    if(!deckR)tools.decorate(f,()=>railPaintR(f))
   },
   beach(f){if(!f.closed||f.local)return false;if(f.holes.length)tools.decorate(f,g=>{g.fillStyle=sand30();g.fill('evenodd')})}
@@ -853,23 +858,44 @@ function surfaceR(id,t,p,box,closed){
  return {id,p,box,kind,w,hard:true,color:bike?'#ba8070':h?'#d8cbb1':'#888783',surfaceR:t.surface,bridgeR:bridge,tunnelR:tunnel,crossR:cross,layerR:t.layer||'0'}
 }
 let railOverR=()=>[]
-function railPaintR(f){
+function railPaintR(f,embedded=false){
  g.lineJoin='round';g.lineCap='butt'
- // All pieces share the phase of the original way.
- g.strokeStyle='#796f63';g.lineWidth=3.1;g.stroke()
- g.strokeStyle='#433d37';g.setLineDash([.22,.55]);g.lineDashOffset=f.t.phaseR||0;g.lineWidth=2.65;g.stroke();g.setLineDash([]);g.lineDashOffset=0
- g.strokeStyle='#babcb8';g.lineWidth=1.65;g.stroke();g.strokeStyle='#595652';g.lineWidth=1.27;g.stroke()
+ const tram=f.t.railway==='tram',gauge=parseFloat(f.t.gauge)/1000||(tram?1:1.435)
+ const grass=tram&&/grass|turf/.test(f.t.surface||f.t['embedded_rails:surface']||'')
+ function stroke(color,width){g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+ if(!embedded){
+  stroke('#534e47',gauge+1.85)
+  stroke(grass?'#75904f':tram?'#938c7d':'#82786b',gauge+1.61)
+  g.setLineDash([.21,.47]);g.lineDashOffset=f.t.phaseR||0
+  stroke(grass?'#52653d':f.t.service?'#514034':'#514c46',gauge+1.02)
+  stroke(grass?'#799755':'#a39986',gauge+.73)
+  g.setLineDash([]);g.lineDashOffset=0
+ }else if(!tram){
+  stroke('#313338',gauge+1.4);stroke('#5a5856',gauge+1.15)
+ }
+ // Offset each steel rail separately, preserving asphalt between tram grooves.
+ if(tram||f.t.electrified==='contact_line')stroke('#151e2860',.075)
+ for(const sign of [-1,1]){
+  g.beginPath()
+  for(let i=0;i<f.p.length;i++){
+   const [u,v]=f.p[i],a=f.p[i-1]||f.p[i],b=f.p[i+1]||f.p[i]
+   const dx=b[0]-a[0],dy=b[1]-a[1],s=sign*gauge*.5/(Math.hypot(dx,dy)||1)
+   g.lineTo(u-dy*s,v+dx*s)
+  }
+  stroke(embedded?'#171a1d':'#422e23',embedded ? .43 : .38)
+  stroke(f.t.service?'#b59b83':'#e2e6e5',.19)
+ }
 }
 function overTracksR(){
  for(const f of railOverR(78)){
   if(f.l>x+65||f.r<x-65||f.u>y+65||f.b<y-65)continue
   g.save()
-  if(!f.deckR){
+  if(!f.deckR&&!f.streetRail){
    g.beginPath()
    for(const [u,v] of f.atGradeR){g.moveTo(u+11,v);g.arc(u,v,11,0,Math.PI*2)}
    g.clip()
   }
-  path(f.p);railPaintR(f);g.restore()
+  path(f.p);railPaintR(f,!f.deckR);g.restore()
  }
 }
 const [plazasR,plazaKeysR]=/*@data plazas*/null
@@ -1004,7 +1030,19 @@ function regionWaterP(){
 }
 function assetList(){
  const active=new Map(missingCatalog71.map(q=>[q.id,q]))
- return list('assets').map(q=>active.get(q.id)||q).filter(q=>!q.covered||active.has(q.id))
+ // Preserve covered assets for the inspector's toggle. A locally unresolved
+ // scenery placement takes precedence over a generic matching rule.
+ return list('assets').map(q=>{
+  const local=active.get(q.id)
+  const entry=local||q
+  if(entry.tags.amenity==='bench'){
+   entry.complete=true
+   entry.reason='Destructible bench · street seating'
+  }else if(!local&&q.covered){
+   q.complete=true
+  }
+  return entry
+ })
 }
 function roadGrid(){
  const bins=new Map()
@@ -1487,7 +1525,7 @@ function sampleV(ok){
  framesV=0;sinceV=now
 }
 
-return {sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
+return {yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
  let name='',best=Infinity
  for(const [n,[a,b]] of Object.entries(towns)){const r=(a-u)**2+(b-v)**2;if(r<best){best=r;name=n}}
  return name

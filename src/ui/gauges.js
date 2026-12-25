@@ -2,9 +2,9 @@ function speedometer(w, h, km) {
   const d = Math.min(176, h * .24, w * .24),
     radius = d / 2
   g.save()
-  g.translate(w / 2, h - radius - insetBottom)
+  g.translate(railTraffic.driver?radius+14:w/2, h - radius - insetBottom)
   g.scale(d / 180, d / 180)
-  const dial = (player.m.bike||player.m.horse) ? 60 : Math.max(100, Math.ceil(player.m.max / 100) * 100)
+  const dial = railTraffic.driver ? (railTraffic.driver.r.tram?80:160) : (player.m.bike||player.m.horse) ? 60 : Math.max(100, Math.ceil(player.m.max / 100) * 100)
   const angle = v => Math.PI * (.75 + 1.5 * v / dial)
 
   function arc(r, a, b, color, width) {
@@ -73,6 +73,7 @@ function mini(w, h, roads) {
   g.stroke();
   g.clip()
   map17(scale);race52.mini(scale)
+  if(!bench)railTraffic.mini(scale)
   if(player.m.spider)spider.mini(scale)
   g.fillStyle = '#14202b';
   g.fillRect(-half + 6, -half + 6, 21, 21)

@@ -10,7 +10,7 @@
   "ui/benchmark.js",
   "world/buildings.js",
   "world/terrain.js",
-  "world/animals.js",
+  "world/animals.js","world/farmyards.js",
   "world/parcels.js",
   "engine/tiles.js",
   "world/ground.js",
@@ -30,10 +30,11 @@
   "vehicles/spider.js",
   "ui/garage.js",
   "world/clearance.js",
-  "world/pedestrians.js",
+  "world/benches.js","world/pedestrian-stops.js","world/pedestrians.js",
   "world/beach.js",
   "world/businesses.js",
   "world/industry.js",
   "ui/missing-assets.js",
-  "world/cemeteries.js","engine/stream.js","engine/navigation.js","ui/map.js","engine/start.js"
+  "world/cemeteries.js","engine/stream.js","engine/navigation.js","ui/map.js",
+  "vehicles/rail.js","ui/rail-cab.js","engine/save.js","engine/start.js"
 ]

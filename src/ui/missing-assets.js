@@ -51,7 +51,8 @@ function assetHighlight71(w,h,z,now){
  function refresh(){
   const query=$m('search').value.toLowerCase().trim(),kind=$m('kind').value,hide=$m('hide').checked,sort=$m('sort').value;
   const nearby=stream99.assetList(),roadsAt=stream99.roadGrid()
-  for(const q of nearby){
+  filtered=nearby.filter(q=>(!kind||q.flags.includes(kind))&&(!hide||!q.complete)&&(!query||[q.id,q.tag,JSON.stringify(q.tags),status(q)].join(' ').toLowerCase().includes(query)));
+  for(const q of filtered){
    if(q.dest&&stream99.covers(q.dest[0],q.dest[1]))continue
    if(q.revision===stream99.revision)continue
    q.dest=null;q.revision=stream99.revision
@@ -67,7 +68,6 @@ function assetHighlight71(w,h,z,now){
     }
    }
   }
-  filtered=nearby.filter(q=>(!kind||q.flags.includes(kind))&&(!hide||!q.complete)&&(!query||[q.id,q.tag,JSON.stringify(q.tags),status(q)].join(' ').toLowerCase().includes(query)));
   const groups=new Map();
   for(const q of filtered){if(!groups.has(q.tag))groups.set(q.tag,{tag:q.tag,items:[],area:0,dist:Infinity});const r=groups.get(q.tag);r.items.push(q);r.area+=q.area;r.dist=Math.min(r.dist,dist(q))}
   const list=[...groups.values()].sort((a,b)=>(sort==='area'?b.area-a.area:sort==='distance'?a.dist-b.dist:b.items.length-a.items.length)||a.tag.localeCompare(b.tag));
@@ -107,6 +107,7 @@ function assetHighlight71(w,h,z,now){
   const pre=document.createElement('div');pre.className='m71tags';pre.textContent=Object.entries(q.tags).sort().map(([k,v])=>k+'='+v).join('\n')||'No original tags matched; renderer category only.';box.append(pre);
  }
  function advance(n){const i=groupItems.indexOf(selected)+n;if(i>=0&&i<groupItems.length){selected=groupItems[i];page=Math.floor(i/size);renderItems();detail();$m('items').querySelector('.active')?.scrollIntoView({block:'nearest'})}}
+ $m('hide').checked=true
  for(const id of ['search','kind','sort','hide'])$m(id).addEventListener(id==='search'?'input':'change',()=>{page=0;refresh()});
  $m('prevpage').onclick=()=>{page--;selected=groupItems[page*size];renderItems();detail();$m('items').scrollTop=0};
  $m('nextpage').onclick=()=>{page++;selected=groupItems[page*size];renderItems();detail();$m('items').scrollTop=0};

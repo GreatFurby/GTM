@@ -4,11 +4,13 @@ function frame(now) {
   now = Math.max(last, now)
   const readyV=!inspector40.active&&ready40();if(!inspector40.active)stream99.sampleV(readyV)
   if (!readyV) {
+    railTraffic.pause()
     pauseOffset40+=now-last;
     requestAnimationFrame(frame);
     return
   }
   if (garage.open || menu.open || race52.paused) {
+    railTraffic.pause()
     last = now;
     requestAnimationFrame(frame);
     return
@@ -36,7 +38,8 @@ function frame(now) {
   let dt = clip24(elapsed, .0001, .035);
   last = now;
   const safe99=[x,y];weatherStep40(dt);
-  const mech=player.m.spider&&!bench
+  if(!bench)farmyards.prepare()
+  const cab=railTraffic.driver,mech=player.m.spider&&!bench
   const range=mech?Math.hypot(innerWidth,innerHeight)/(2*driveZoom(0))+55:Math.hypot(innerWidth, innerHeight) / 7 + 24 + cam.off + (player.m.extra93?length24(player.m):0)
   let roads = nearRoads(15).filter(r => !r.fixed && !r.lowerT && x + 15 >= r.l17 && x - 15 <= r.r17 && y + 15 >= r.t17 && y - 15 <= r
     .b17),
@@ -52,11 +55,11 @@ function frame(now) {
   const m24 = player.m,
     sand30Grip = on || m24.monster ? 1 : sandGrip30(fields),
     traction24 = on ? 1 : m24.dirt * sand30Grip
-  if(!mech)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
+  if(!mech&&!cab)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
   const throttle = touch56.update(race52.running && !sink && !bench) || held("gas") || keys.ArrowUp || keys.w,
     down = held("brake") || keys.ArrowDown || keys.s
   if((player.m.bike&&throttle||player.m.horse&&speed>.15)&&!player.fall82)player.pedal82=(player.pedal82||0)+dt*(3+speed*.7);
-  gearbox25(player, speed, dt, throttle || down, forward < -.5)
+  if(!cab)gearbox25(player, speed, dt, throttle || down, forward < -.5)
   audio?.update(speed, on, throttle && forward >= 0 || down && forward < 0, down && forward > 0 || throttle && forward < 0,
     drift, Math.abs(-vx * Math.sin(a) + vy * Math.cos(a)))
   if(mech){
@@ -68,7 +71,7 @@ function frame(now) {
   }
   else if (!bench && air20) fly20(dt, buildings, fields, roads, now);
   else if (!bench && !sink && player.fall82) bikeRecover82(dt);
-  else if (!bench && !sink && !race52.locked) {
+  else if (!cab && !bench && !sink && !race52.locked) {
     ;[vx,vy]=engine57(player,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip,dt,deck19)
     gravityT(dt);const pumpOldX=x,pumpOldY=y; move24(dt, preTurn, buildings, fields, now); pumpPhysics89(dt,now,pumpOldX,pumpOldY);
     if (!air20 && !player.fall82) terrainStep(now, roads, fields)
@@ -77,17 +80,22 @@ function frame(now) {
     h = innerHeight,
     z;
   if (!bench) {
-    const gap = driveZoom(speed) - zoom
+    const gap = (cab?railCab.zoom():driveZoom(speed)) - zoom
     zoom += gap * (1 - Math.exp(-dt * (1.5 + Math.min(1.5, Math.abs(gap) * .5))))
   }
   if(mech)zoom=driveZoom(speed)
   z = zoom / (1 + Math.max(0,altitude20()) * .024);
   sync24();
   if (!bench) {
+    railTraffic.step(dt,w,h,z)
+    if(cab){sync24();player.z=100;railCab.update()}
     traffic24(dt, now, w, h, z);
     cycleStep86(dt,now,w,h,z);
     npcWaterStepM(dt,w,h,z);
     parkedStep74(dt,now);
+    railTraffic.contacts()
+    streetSeats.step(w,h,z,now)
+    farmyards.step(dt,now)
     pedestriansStep40(dt, now, w, h, z);
     beachStep40(dt, now, fields);
     parkLifeStep69(dt,now,w,h,z); soccerStep77(dt,w,h,z); playgroundStep79(dt,w,h,z); boulesStep81(dt,w,h,z); pumpStep89(dt); eqStep97(dt,w,h,z)
@@ -95,7 +103,7 @@ function frame(now) {
   if(!bench)race52.tick(dt);
   // Finish may open the results dialog halfway through the frame.
   if(race52.results){requestAnimationFrame(frame);return}
-  if(!bench)yardStep65(now);
+  if(!bench&&!cab)yardStep65(now);
   if(!bench&&!stream99.has(x,y)&&stream99.has(...safe99)){[x,y]=safe99;vx=vy=0;sync24(true)}
   updateCamera(dt, w, h, z);
 
@@ -159,6 +167,7 @@ function frame(now) {
   trailPaint(viewW, viewH, z);
   drawApproachesU(Math.hypot(viewW,viewH)/(2*z)+50);
   drawStock(fields, viewW, viewH, z);
+  if(!bench)farmyards.paint()
   yardPaint65(viewW,viewH,z,now,false);
   beachDraw40(fields, viewW, viewH, z, now);
   pedestriansDraw40(viewW, viewH, z); soccerDraw77(viewW,viewH,z); playgroundDraw79(viewW,viewH,z); boulesDraw81(viewW,viewH,z); pumpDraw89(viewW,viewH,z); eqDraw97(viewW,viewH,z);
@@ -174,12 +183,14 @@ function frame(now) {
   drawSignals40(viewW, viewH, z, now);
   drawHits(now, viewW, viewH, z);
   parkedDraw73(viewW,viewH,z,carX,carY,w,h);race52.paint54();renderCars24(false, viewW, viewH, z);cycleDraw86(false,viewW,viewH,z);race52.cars(false);npcWaterDrawM();
+  if(!bench)railTraffic.paint(false,viewW,viewH,z)
   x = carX;
   y = carY
   bridgePaint19(viewW, viewH, z);
   x = cam.x;
   y = cam.y
   renderCars24(true, viewW, viewH, z);cycleDraw86(true,viewW,viewH,z);race52.cars(true);
+  if(!bench)railTraffic.paint(true,viewW,viewH,z)
   assetHighlight71(viewW,viewH,z,now);
   x = carX;
   y = carY
@@ -190,7 +201,7 @@ function frame(now) {
     finally{tubePassU=false}
   }
   if(mech)spider.draw()
-  else {
+  else if(!cab){
   vehicle20(now);
   if (sink) {
     const p = Math.min(1, Math.max(0, (now - sink.start - 700) / 2250))
@@ -219,7 +230,7 @@ function frame(now) {
   }
   race52.overlay(w,h,z,heading);mini(w, h, roads);
   speedometer(w, h, Math.hypot(vx, vy) * 3.6);
-  document.querySelector('#s').textContent = mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
+  document.querySelector('#s').textContent = cab ? 'RAIL' : mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
       (bench.start ?? now))) / 1000) + 's' : air20 ? 'AIR · ' + air20.h.toFixed(1) + ' m' : bankT?'EMBANKMENT':deck19 ? (deck19.tunnelT?'TUNNEL · ':'BRIDGE · ') +
     altitude20().toFixed(1) + ' m' : under19 ? 'UNDER BRIDGE' : on ? 'ROAD' : 'OFF ROAD';
   requestAnimationFrame(frame)

@@ -235,8 +235,8 @@ function enableAudio() {
           const t = ctx.currentTime,
             k = Math.min(1, speed / 48),
             load = gas && !drifting && !player.change ? 1 : 0
-          if(player.m.spider){
-            prepareMech()
+          if(player.m.spider||railTraffic.driver){
+            if(player.m.spider)prepareMech()
             if(active26)active26.gain.gain.setTargetAtTime(0,t,.015)
             turbo(600,2000,0);squeal(800,2000,0);rubber(0,1000,0);road(0,550,0);wind(0,650,0)
             rainHiss(0,2300,weatherRain25*.1);rainLow(0,560,weatherRain25*.075)

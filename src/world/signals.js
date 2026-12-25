@@ -87,7 +87,7 @@ function drawSignals40(w,h,z,now) {
 }
 // Limit the desired speed for a red approach ahead on the planned route.
 function signalSpeed40(o,now) {
- let dist=-o.d, result=Infinity;
+ let dist=-o.d, result=railTraffic.speedLimit(o);
  for(const e of o.route) {
   if(dist>100)break;
   if(e.r?.lowerT){dist+=e.L;continue}

@@ -18,6 +18,8 @@ function add66([kind,x,y,a,n],id){
 }
 function solidHit66(o){
  if(!solids66||o.z>2)return
+ const yardHit=farmyards.hit(o)
+ if(yardHit)return yardHit
  for(const q of solids66.get((o.x>>6)*512+(o.y>>6))||[]){
    const h=overlap24(o,q)
    if(h)return [-h.i,-h.j]

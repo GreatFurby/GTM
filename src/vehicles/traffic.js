@@ -589,7 +589,7 @@ function traffic24(dt, now, w, h, z) {
   if(race52.noTraffic61){cars24.length=0;return}
   const radius = Math.hypot(w, h) / (2 * z),
     cap = Math.ceil(density24[count24] * trafficFactor40(weather40.minutes)),
-    all = sink||race52.results||player.m.spider ? [...race52.vehicles()] : [player, ...race52.vehicles()]
+    all = sink||race52.results||player.m.spider||railTraffic.driver ? [...race52.vehicles()] : [player, ...race52.vehicles()]
   for (let i = cars24.length - 1; i >= 0; i--) {
     const o = cars24[i],
       D = Math.hypot(o.x - x, o.y - y)

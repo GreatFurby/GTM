@@ -3,6 +3,7 @@
 // tools.decorate(feature, paint) schedules a canvas drawing in world metres.
 // Stable feature keys include object type. Geometry is [east,south] in metres.
 window.streetSceneryRules=[
+ ['Farmyards',t=>t.landuse==='farmyard',(f,h)=>h.farmyard(f)],
  ['Cemeteries',t=>t.landuse==='cemetery'||t.amenity==='grave_yard',(f,h)=>h.cemetery(f)],
  ['Parking',t=>t.amenity==='parking',(f,h)=>h.parking(f)],
  ['Crossings',t=>t.highway==='crossing'||t.footway==='crossing',(f,h)=>h.crossing(f)],

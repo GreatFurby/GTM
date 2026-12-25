@@ -6,7 +6,10 @@ onkeydown = e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return
   unlockSound()
   keys[key(e)] = true
-  if (!bench && key(e) === 'r') recoverVehicle101()
+  if (railTraffic.driver){
+    if(!e.repeat&&key(e)==='h')railTraffic.ring()
+    if(!e.repeat&&key(e)==='b')railCab.toggleAssist()
+  }else if (!bench && key(e) === 'r') recoverVehicle101()
   if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault()
 }
 onkeyup = e => delete keys[key(e)]
@@ -29,7 +32,12 @@ toggle.onclick=()=>{
  toggle.setAttribute('aria-expanded','true')
  menu.showModal()
 }
-menu.onclose=()=>{toggle.setAttribute('aria-expanded','false');toggle.blur();clearInputs()}
+menu.onclose=()=>{
+ toggle.setAttribute('aria-expanded','false');toggle.blur()
+ // closeMenu already cleared the controls synchronously. The deferred close
+ // event can arrive after the driver has started holding a pedal.
+ if(!railTraffic.driver)clearInputs()
+}
 $('testingBtn53').onclick=()=>show53(true)
 $('back53').onclick=()=>$('testing53').hidden?closeMenu():show53(false)
 $('resetBtn').addEventListener('click',()=>{if(recoverVehicle101())closeMenu()})

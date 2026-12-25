@@ -46,6 +46,9 @@
 #drivingMap canvas:active{cursor:grabbing}
 #drivingMap aside{position:absolute;right:9px;top:9px;display:grid;gap:4px}
 #drivingMap aside button{font-size:21px;padding:0;width:40px}
+#drivingMap aside [data-rail]{font-size:12px}
+#drivingMap aside [data-rail][aria-pressed=true]{background:#ffd180;color:#102334}
+#drivingMap aside{max-height:calc(100% - 12px);touch-action:pan-y;overflow:auto}
 #drivingMap small{position:absolute;right:6px;bottom:4px;color:#c1d4df;background:#102632cb;pointer-events:none}
 #drivingMap [data-results]{position:absolute;left:8px;top:4px;max-height:90%;overflow:auto;width:min(430px,80%);touch-action:pan-y}
 #drivingMap [data-results] button{width:100%;text-align:left;touch-action:pan-y}
@@ -58,3 +61,21 @@
 body:has(#rHud:not([hidden])) #mechNews{top:calc(var(--t) + 60px)}
 @media(max-width:630px){#mechNews{font-size:10px;padding:4px;max-width:42vw}#mechSlam{font-size:10px;padding:5px}}
 @media(max-height:490px){#mechSlam{top:30%}}
+
+#menu #railEntry{color:#7fe5e0}
+#railPicker label{display:block;color:#a8c9dc;margin:12px 0}
+#railPicker select{display:block;width:100%;margin-top:5px;font:600 14px system-ui;padding:10px;border-radius:8px;background:#112c40;color:white}
+#railPicker button{margin:4px 0;width:100%}
+#railPicker #railStart{background:#83e5cf;color:#072032}
+#railPicker small{white-space:normal;line-height:1.55;color:#bed3e3}
+#railError{color:#ffce72}
+.drivingRail #zone,.drivingRail #steerPad56{display:none!important}
+#railHUD{position:fixed;top:var(--t);left:50%;transform:translateX(-50%);width:min(320px,47vw);text-align:center;background:#091b2efa;border:1px solid #50738a;border-radius:12px;padding:8px;color:#fff;font:600 14px system-ui}
+#railHUD strong,#railHUD small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#railHUD small{color:#9edfd7;margin:4px 0;font:600 12px system-ui}
+#railHUD.warning small{color:#ffaf6c}
+#railHUD button{font:600 12px system-ui;padding:7px 10px;border-radius:7px;background:#25465c}
+@media(max-width:670px){
+ #railHUD{left:var(--l);top:calc(var(--t) + 82px);transform:none;width:min(205px,47vw);font-size:12px;padding:5px}
+ #railHUD button{font-size:11px;padding:7px}
+}

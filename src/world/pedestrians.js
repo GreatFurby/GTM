@@ -494,11 +494,11 @@ function pedestriansStep40(dt, now, w, h, z) {
     people40.length = 0
     pedNext40 = 0
     pedTargetDue40 = 0
-    pedWaitZoom40 = Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) > 1.2
+    pedWaitZoom40 = !railTraffic.driver && Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) > 1.2
     pedWarm40 = pedWaitZoom40 ? 0 : now + 1500
     pedInit40 = true
   }
-  if (pedWaitZoom40 && Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) <= 1.2) {
+  if (pedWaitZoom40 && (railTraffic.driver||Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) <= 1.2)) {
     pedWaitZoom40 = false
     pedTargetDue40 = 0
     pedNext40 = now
@@ -512,7 +512,7 @@ function pedestriansStep40(dt, now, w, h, z) {
   }
 
   const movers = []
-  if (!air20 && !sink && !player.m.spider) {
+  if (!railTraffic.driver && !air20 && !sink && !player.m.spider) {
     const [pvx, pvy] = velocity25(player)
     movers.push({
       c: player,
@@ -544,6 +544,7 @@ function pedestriansStep40(dt, now, w, h, z) {
   }
 
   const far = viewR + 90
+  exchange40(viewR)
   for (let i = people40.length - 1; i >= 0; i--) {
     const o = people40[i]
     if (Math.hypot(o.u - x, o.v - y) > far || !stream99.has(o.u,o.v)) {
@@ -571,7 +572,14 @@ function pedestriansStep40(dt, now, w, h, z) {
       const [u,v]=spider.threat(o.u,o.v)
       o.dir=(o.u-u)*Math.cos(heading)+(o.v-v)*Math.sin(heading)>0?1:-1
     }
-    if (o.state === 'dodge') {
+    if(o.state==='walk'&&!o.fleeing)seatChoice40(o)
+    if(o.state==='dodge'||o.fleeing){
+      o.seat=o.door=null
+      if(o.state==='sit'||o.state==='approach')o.state='return'
+    }
+    if(['approach','sit','return','exit'].includes(o.state)){
+      if(diversion40(o,dt)){people40.splice(i,1);continue}
+    }else if (o.state === 'dodge') {
       o.dodgeT += dt
       const step = o.sprint * dt
       let nu = o.u + o.dodgeUx * step,
@@ -699,7 +707,7 @@ function pedestriansStep40(dt, now, w, h, z) {
         } else {
         const pr = pedArc40(o.path, o.idx, o.s, o.dir, pace * dt),
           pp = pedPos40(o.path, pr.idx, pr.s)
-        if (pedFree40(pp[0], pp[1], .26)) {
+        if (pedFree40(pp[0], pp[1], .26)&&(!o.platform||!stream99.pavedQ(pp[0],pp[1]))) {
           o.idx = pr.idx
           o.s = pr.s
           o.dir = pr.dir
@@ -736,7 +744,7 @@ function pedOval40(x, y, a, b, col, ang = 0) {
 
 function pedDraw40(o) {
   const running = o.state === 'dodge'||o.fleeing,
-    moving = running || o.state === 'walk' || o.state === 'recover' || o.state === 'cross',
+    moving = running || o.state === 'walk' || o.state === 'recover' || o.state === 'cross'||o.state==='approach'||o.state==='return'||o.state==='exit',
     stride = moving ? Math.sin(o.phase) * (running ? .52 : .28) : 0,
     look = o.look
   g.save()
@@ -749,7 +757,7 @@ function pedDraw40(o) {
   g.scale(look.scale, look.scale)
   // Legs and shoes.
   for (const k of [-1, 1]) {
-    const sx = stride * k
+    const sx = o.state==='sit' ? .34 : stride*k
     pedOval40(sx - .12, k * .125, .23, .085, look.pants)
     pedOval40(sx + .09, k * .125, .095, .075, '#2a2725')
   }
@@ -797,6 +805,7 @@ function pedDraw40(o) {
 }
 
 function pedestriansDraw40(w, h, z) {
+  if(!bench)streetSeats.paint(w,h,z,tick13)
   if (!people40.length) return
   const radius = Math.hypot(w, h) / (2 * z) + 5,
     vis = []
@@ -935,13 +944,15 @@ function parkLifeStep69(dt,now,w,h,z){
   }
  }
  const movers=[]
- if(!air20&&!sink&&!deck19)for(const part of parts24(player))movers.push({c:part,cvx:vx,cvy:vy})
+ if(!railTraffic.driver&&!air20&&!sink&&!deck19)for(const part of parts24(player))movers.push({c:part,cvx:vx,cvy:vy})
  for(const car of cars24){
   if(Math.hypot(car.x-x,car.y-y)>range+35||Math.abs(car.z)>1.5)continue
   const [cvx,cvy]=velocity25(car)
   for(const part of parts24(car))movers.push({c:part,cvx,cvy})
  }
  for(const o of parkWalkers69){
+  o.age=(o.age||0)+dt
+  if(o.state==='walk')seatChoice40(o)
   let threat=null,soon=Infinity
   for(const m of movers){const t=pedThreat40(o,m.c,m.cvx,m.cvy);if(t>0&&t<soon){soon=t;threat=m}}
   if(threat){
@@ -952,7 +963,10 @@ function parkLifeStep69(dt,now,w,h,z){
   }else if(o.state==='dodge'&&now>=o.dodgeUntil){
    o.state='idle';o.wait=.35;o.tx=o.u;o.ty=o.v
   }
-  if(o.state==='dodge'){
+  if(o.state==='sit'||o.state==='approach'||o.state==='return'){
+   diversion40(o,dt)
+  }else if(o.state==='dodge'){
+   o.seat=null
    const h=Math.atan2(o.dodgeUy,o.dodgeUx)
    for(const turn of [0,.5,-.5,1.1,-1.1,1.7,-1.7]){
     const a=h+turn,step=dt*4.5,u=o.u+Math.cos(a)*step,v=o.v+Math.sin(a)*step

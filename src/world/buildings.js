@@ -117,10 +117,10 @@ function facades28(p) {
     church,
     block
   } = info
-  const factory = factory65(p,info.U,info.V,info.L,info.W,type)
-  const brick = factory ? '#929da0' : church ? '#95664a' : block ? '#e1d6c3' :
+  const factory = !info.barn&&factory65(p,info.U,info.V,info.L,info.W,type)
+  const brick = info.barn?'#a34f39':factory ? '#929da0' : church ? '#95664a' : block ? '#e1d6c3' :
     ['#bf795a','#d2aa84','#a85a44','#ded1b9','#895449','#b69071','#8d7970','#ce9067'][Math.floor(rnd(seed * 77) * 8)]
-  const masonry = !factory && type === 0 ? (rnd(seed * 155) < .32 ? 'longBrick' : 'brick') : null
+  const masonry = info.barn?'brick':!factory && type === 0 ? (rnd(seed * 155) < .32 ? 'longBrick' : 'brick') : null
   const trim = seed < .4 ? '#373e40' : '#ede4cf'
   const doorColor = ['#344f46','#354359','#813e32','#64432d','#343337'][Math.floor(rnd(seed * 733) * 5)]
   const walls = info.walls = []
@@ -424,7 +424,9 @@ function house(p, lens) {
   poly(roof, palette[1])
   g.save();
   g.clip()
-  if (factory65(p,U,V,L,W,type)) {
+  if(p.info.barn){
+    farmyards.roof(point,L,W,seed)
+  }else if (factory65(p,U,V,L,W,type)) {
     factoryRoof65(p,point,L,W,seed,tick13);
   } else if (style !== 1) {
     const inset = style === 3 ? Math.min(W, L * .85) : 0

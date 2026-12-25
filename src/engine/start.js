@@ -1134,4 +1134,6 @@ refreshWaterP(){water57=fields.filter(f=>f.color==='#537f91');waterCells58.clear
 })()
 const originalReset52=reset;reset=()=>{race52.end();spider.reset();originalReset52()}
 layout();
-stream99.tick();requestAnimationFrame(frame)
+driveSave.start().finally(()=>{
+  stream99.tick();requestAnimationFrame(frame)
+})
