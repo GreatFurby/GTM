@@ -565,10 +565,10 @@ function* sceneryV(staged,extra){
   },
   rail(f){
    if(f.id<0||f.t.tunnel&&f.t.tunnel!=='no'||f.p.length<2||f.t.location==='underground')return false
-   const deckR=!!f.t.bridge&&f.t.bridge!=='no'
+   const deckR=!!f.t.bridge&&f.t.bridge!=='no'||!f.t.bridge&&Number(f.t.layer)>0
    const atGradeR=!deckR&&(!f.t.layer||f.t.layer==='0')?f.p.filter(p=>levelR.has(p.join(','))):[]
    const streetRail=f.t.railway==='tram'&&(!f.t.layer||f.t.layer==='0')
-   if(deckR||streetRail||atGradeR.length)railListR.push({...f,deckR,atGradeR,streetRail})
+   railListR.push({...f,deckR,atGradeR,streetRail})
    if(!deckR)tools.decorate(f,()=>railPaintR(f))
   },
   beach(f){if(!f.closed||f.local)return false;if(f.holes.length)tools.decorate(f,g=>{g.fillStyle=sand30();g.fill('evenodd')})}
@@ -610,7 +610,10 @@ function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
  nearPonds69=index(ponds69.concat(fieldsWest.filter(f=>f.color==='#537f91'&&!f.seaWest&&Math.max(f.r-f.l,f.b-f.t)<500&&area69(f)>55)))
  for(const f of fieldsWest)if(f.color==='#8a877d')industryFields65.push(f)
  for(let i=missingCatalog71.length-1;i>=original[3];i--)if(matched.has(+missingCatalog71[i].id.split('/')[1]))missingCatalog71.splice(i,1)
- railOverR=index(railListR);surfaceWest=V.surfaceIndex
+ railOverR=index(railListR.filter(f=>!f.deckR&&(f.streetRail||f.atGradeR.length)))
+ railSpans=index(railListR.filter(f=>f.deckR))
+ trackCells=V.trackCells
+ surfaceWest=V.surfaceIndex
  nearStores40=index(shops);nearFuel40=index(pumps)
  nearSignalApproaches40=index(signals);nearCrossings40=index(crossings)
  cycleReady86=false;cycleBins86.clear();cycleNodes86.clear();cyclists86.length=0
@@ -725,6 +728,17 @@ function* finishV(staged,geo){
  V.waterIndex=index(staged.waterways);yield
  V.propIndex=index(staged.scenery);yield
  V.surfaceIndex=index(V.terrain);yield
+ V.trackCells=new Map()
+ for(const f of V.railListR){
+  for(let i=1;i<f.p.length;i++){
+   const [u,v]=f.p[i-1],[a,b]=f.p[i],dx=a-u,dy=b-v
+   const segment={u,v,dx,dy,len:dx*dx+dy*dy||1}
+   for(let j=Math.floor((Math.min(u,a)-4)/24);j<=Math.floor((Math.max(u,a)+4)/24);j++)
+    for(let k=Math.floor((Math.min(v,b)-4)/24);k<=Math.floor((Math.max(v,b)+4)/24);k++)
+     put24(V.trackCells,j*65536+k,segment)
+  }
+ }
+ yield
  V.fixed=new Map()
  restoreWest(V.fixed,originalFixed)
  let n=0
@@ -857,7 +871,30 @@ function surfaceR(id,t,p,box,closed){
  const cross=!bridge&&!tunnel&&(!t.layer||t.layer==='0')&&t.crossing!=='unmarked'&&t['crossing:markings']!=='no'&&(t.cycleway==='crossing'||t.footway==='crossing'||t.path==='crossing')
  return {id,p,box,kind,w,hard:true,color:bike?'#ba8070':h?'#d8cbb1':'#888783',surfaceR:t.surface,bridgeR:bridge,tunnelR:tunnel,crossR:cross,layerR:t.layer||'0'}
 }
-let railOverR=()=>[]
+let railOverR=()=>[],railSpans=()=>[],trackCells=new Map()
+function nearTrack(u,v,r=2.7){
+ const segments=trackCells.get(Math.floor(u/24)*65536+Math.floor(v/24))
+ if(!segments)return false
+ for(const e of segments){
+  const x=u-e.u,y=v-e.v,t=Math.max(0,Math.min(1,(x*e.dx+y*e.dy)/e.len))
+  if((x-t*e.dx)**2+(y-t*e.dy)**2<r*r)return true
+ }
+ return false
+}
+function railBridges(w,h,z){
+ const rx=w/(2*z)+5,ry=h/(2*z)+5
+ const spans=railSpans(Math.max(rx,ry)).filter(f=>f.l<x+rx&&f.r>x-rx&&f.u<y+ry&&f.b>y-ry)
+ if(!spans.length)return
+ g.save()
+ g.lineCap='butt';g.lineJoin='round'
+ for(const f of spans){
+  g.save();g.translate(1.7,2.1);path(f.p);g.strokeStyle='#10141c66';g.lineWidth=4.8;g.stroke();g.restore()
+  path(f.p);g.strokeStyle='#41494d';g.lineWidth=4.55;g.stroke()
+  g.strokeStyle='#b9b7a9';g.lineWidth=4.08;g.stroke()
+ }
+ for(const f of spans){path(f.p);railPaintR(f)}
+ g.restore()
+}
 function railPaintR(f,embedded=false){
  g.lineJoin='round';g.lineCap='butt'
  const tram=f.t.railway==='tram',gauge=parseFloat(f.t.gauge)/1000||(tram?1:1.435)
@@ -1525,7 +1562,7 @@ function sampleV(ok){
  framesV=0;sinceV=now
 }
 
-return {yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
+return {nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
  let name='',best=Infinity
  for(const [n,[a,b]] of Object.entries(towns)){const r=(a-u)**2+(b-v)**2;if(r<best){best=r;name=n}}
  return name

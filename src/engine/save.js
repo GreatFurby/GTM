@@ -2,6 +2,32 @@
 const driveSave=(()=>{
   const key='slijpe.drive.v1'
   let ready=false,last='',pending=false
+  function sky(){
+    const {minutes,mode,target,from,blend,blendDur,hold,wet}=weather40
+    return {minutes,mode,target,from,blend,blendDur,hold,wet}
+  }
+  function restoreSky(s){
+    if(!s||!WEATHER_KEYS40.includes(s.target)||!['auto','manual'].includes(s.mode))return
+    const unit=n=>Number.isFinite(n)&&n>=0&&n<=1
+    if(!Number.isFinite(s.minutes)||s.minutes<0||s.minutes>=1440||!unit(s.wet)||!unit(s.blend)||
+       !Number.isFinite(s.blendDur)||s.blendDur<=0||!['rain','fog','wind','cloud'].every(k=>unit(s.from?.[k])))return
+    weatherStartBlend40(s.target,s.blendDur)
+    Object.assign(weather40,{minutes:s.minutes,mode:s.mode,from:s.from,blend:s.blend,wet:s.wet,
+      hold:s.mode==='manual'?Infinity:Number.isFinite(s.hold)?Math.max(.01,s.hold):480,
+      look:timeLook40(s.minutes),shownMinute:-1})
+    for(const k of ['rain','fog','wind','cloud'])weather40[k]=weather40.to[k]
+    weatherStep40(0);updateWeatherButtons40();syncSkyUI40()
+  }
+  async function restoreTrip(q){
+    restoreSky(q.sky)
+    const goal=q.gps
+    if(!goal||![goal.x,goal.y].every(Number.isFinite))return
+    await streetGPS.ready
+    const dest=streetGPS.nearest(goal.x,goal.y,50)
+    if(!dest)return
+    if(typeof goal.name==='string')dest.name=goal.name
+    race52.navigate(dest)
+  }
   function deckAt(height){
     let best=null,error=Infinity
     for(const b of nearby19(50)){
@@ -23,7 +49,9 @@ const driveSave=(()=>{
       const p=project19(road.deck19,road.x,road.y)
       if(p)deckHeight=height20(road.deck19,p.s)
     }
-    const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,
+    const dest=race52.destination
+    const gps=dest?.streetGoal?{x:dest.x,y:dest.y,name:dest.name}:null
+    const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,sky:sky(),gps,
       model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot()})
     if(value===last)return
     try{localStorage.setItem(key,value);last=value}catch{/* Storage may be disabled. */}
@@ -47,13 +75,14 @@ const driveSave=(()=>{
     $('load40').textContent='Resuming drive…'
     if(q.rail){
       const unit=railTraffic.restore(q.rail)
-      if(unit&&await railCab.resume(unit,road))return
+      if(unit&&await railCab.resume(unit,road))return restoreTrip(q)
     }
     if(!await stream99.travel(q.x,q.y))return
     reset()
     ;({x,y,a,player}=road)
     if(road.deckHeight!=null)deck19=deckAt(road.deckHeight)
     sync24(true);zoom=driveZoom(0)
+    await restoreTrip(q)
   }
   async function start(){
     try{await restore()}catch(error){console.warn('Could not resume drive',error)}

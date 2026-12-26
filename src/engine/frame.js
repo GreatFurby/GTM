@@ -187,8 +187,11 @@ function frame(now) {
   x = carX;
   y = carY
   bridgePaint19(viewW, viewH, z);
+  const belowRail=!mech&&!cab&&!deck19&&!air20
+  if(belowRail)drawRoadPlayer()
   x = cam.x;
   y = cam.y
+  stream99.railBridges(viewW,viewH,z)
   renderCars24(true, viewW, viewH, z);cycleDraw86(true,viewW,viewH,z);race52.cars(true);
   if(!bench)railTraffic.paint(true,viewW,viewH,z)
   assetHighlight71(viewW,viewH,z,now);
@@ -201,7 +204,8 @@ function frame(now) {
     finally{tubePassU=false}
   }
   if(mech)spider.draw()
-  else if(!cab){
+  else if(!cab&&!belowRail)drawRoadPlayer()
+  function drawRoadPlayer(){
   vehicle20(now);
   if (sink) {
     const p = Math.min(1, Math.max(0, (now - sink.start - 700) / 2250))

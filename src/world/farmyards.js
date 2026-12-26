@@ -1,21 +1,36 @@
 // Farmyards use mapped outlines. Layout and palette depend only on the site.
 const farmyards=(()=>{
-  let sites=[],parked=[],solids=[],lastX=Infinity,lastY=Infinity,oldSurface
+  let sites=[],parked=[],pending=[],lastX=Infinity,lastY=Infinity,oldSurface
+  const obstacles=new Map()
   const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+  let gravel
+  function yardTexture(ctx){
+    if(gravel)return gravel
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=128
+    const q=tile.getContext('2d'),image=q.createImageData(128,128)
+    const wave=Float32Array.from({length:128},(_,i)=>Math.sin(i*Math.PI/64))
+    let noise=4179
+    for(let i=0;i<16384;i++){
+      const u=i&127,v=i>>7
+      noise=(Math.imul(noise,1664525)+1013904223)>>>0
+      const n=9*wave[(u+20*wave[(2*v+32)&127])&127]+5*wave[(3*v+32+20*wave[4*u&127])&127]+34*(noise/4294967296-.5)
+      const j=i*4
+      image.data[j]=165+n;image.data[j+1]=151+n;image.data[j+2]=128+n;image.data[j+3]=255
+    }
+    q.putImageData(image,0,0)
+    gravel=ctx.createPattern(tile,'repeat')
+    gravel.setTransform(new DOMMatrix().scale(.135))
+    return gravel
+  }
   function ground(ctx,f){
     ctx.clip('evenodd')
     ctx.translate(f.X,f.Y);ctx.rotate(f.a)
     const w=Math.min(80,f.L*.77),h=Math.min(56,f.B*.72)
     ctx.fillStyle='#82704973';ctx.fillRect(-f.L,-f.B,2*f.L,2*f.B)
-    ctx.fillStyle='#8c7657';ctx.fillRect(-w-2,-h-2,w*2+4,h*2+4)
-    for(let i=-w;i<w;i+=5)for(let j=-h;j<h;j+=5){
-      ctx.fillStyle=['#a39b85','#b0a994','#aaa38f','#9f9887'][Math.floor(rnd(f.id+i*19+j)*4)]
-      ctx.fillRect(i,j,Math.min(w-i,4.93),Math.min(h-j,4.93))
-    }
-    for(let i=0;i<320;i++){
-      ctx.fillStyle=i%2?'#50341f27':'#e0d9ba4d'
-      ctx.fillRect((rnd(f.id+i*9)-.5)*2*w,(rnd(i*7+f.id)-.5)*2*h,.2+rnd(i)*1.5,.18)
-    }
+    ctx.beginPath();ctx.roundRect(-w,-h,2*w,2*h,Math.min(w,h)*.38)
+    ctx.fillStyle=yardTexture(ctx);ctx.fill()
+    ctx.strokeStyle='#70523952';ctx.lineWidth=1.5;ctx.stroke()
     for(const k of [-1,1]){
       ctx.lineWidth=.48;ctx.strokeStyle='#4b392638';ctx.beginPath()
       ctx.moveTo(-w-3,k);ctx.bezierCurveTo(-w*.1,k,w*.3,k,w*.25+k,h+2);ctx.stroke()
@@ -27,9 +42,12 @@ const farmyards=(()=>{
     for(const sign of [-1,1]){
       const n=sign*W*1.6
       poly([point(-L*1.6,0),point(L*1.6,0),point(L*1.6,n),point(-L*1.6,n)],sign<0?light:dark)
-      for(let i=-L*1.6;i<L*1.6;i+=.48){
-        line(...point(i,0),...point(i,n),'#140e1255',.12)
-        line(...point(i+.11,0),...point(i+.11,n),'#fff9e740',.09)
+      for(const offset of [0,.11]){
+        g.beginPath()
+        for(let i=-L*1.6+offset;i<L*1.6;i+=.48){
+          g.moveTo(...point(i,0));g.lineTo(...point(i,n))
+        }
+        g.strokeStyle=offset?'#fff9e740':'#140e1255';g.lineWidth=offset ? .09 : .12;g.stroke()
       }
       for(let j=-L*.68;j<L*.72;j+=6){
         const pane=(m,t)=>point(j+m,n*t)
@@ -40,7 +58,12 @@ const farmyards=(()=>{
   }
   function layout(f){
     const range=Math.hypot(f.X-x,f.Y-y)+Math.hypot(f.L,f.B)+20
-    const buildings=nearBuildings(range),roads=nearRoads(range),items=[],hens=[]
+    const intersects=(l,t,r,b)=>l<=f.r+12&&r>=f.l-12&&t<=f.b+12&&b>=f.u-12
+    const buildings=nearBuildings(range).filter(p=>{
+      const box=p.box24||p.info
+      return box&&intersects(box.l,box.t,box.r,box.b)
+    })
+    const roads=nearRoads(range).filter(r=>intersects(r.l17,r.t17,r.r17,r.b17)),items=[],hens=[]
     for(const p of buildings){
       const o=info28(p)
       if(!o.church&&!o.block&&o.L>=7&&o.W>=3&&f.contains(o.U,o.V)&&!o.barn){
@@ -48,7 +71,7 @@ const farmyards=(()=>{
       }
     }
     const blocked=(u,v,r)=>{
-      if(!f.contains(u,v)||!stream99.has(u,v)||items.some(q=>Math.hypot(q.x-u,q.y-v)<r+q.radius+.6))return true
+      if(!f.contains(u,v)||!stream99.has(u,v)||stream99.nearTrack(u,v,r+2)||items.some(q=>Math.hypot(q.x-u,q.y-v)<r+q.radius+.6))return true
       for(const p of buildings){
         const b=p.info
         if(u<b.l-r||u>b.r+r||v<b.t-r||v>b.b+r)continue
@@ -98,23 +121,34 @@ const farmyards=(()=>{
     }
     return {f,items,hens}
   }
+  function solid(q){
+    for(let i=(q.x-18)>>5;i<=(q.x+18)>>5;i++)
+      for(let j=(q.y-18)>>5;j<=(q.y+18)>>5;j++)put24(obstacles,i*65536+j,q)
+  }
+  const distance=f=>Math.max(0,f.l-x,x-f.r,f.u-y,y-f.b)
   function prepare(){
-    if(Math.hypot(lastX-x,lastY-y)<32&&oldSurface===stream99.revision)return
-    const yards=stream99.yards(180)
-    lastX=x;lastY=y;oldSurface=stream99.revision
-    sites=[];parked=[];solids=[]
-    for(const f of yards){
-      if(f.l>x+160||f.r<x-160||f.u>y+160||f.b<y-160)continue
+    if(Math.hypot(lastX-x,lastY-y)>=32||oldSurface!==stream99.yardRevision()){
+      pending=stream99.yards(180).filter(f=>distance(f)<=160).sort((a,b)=>distance(b)-distance(a))
+      lastX=x;lastY=y;oldSurface=stream99.yardRevision()
+      sites=[];parked=[];obstacles.clear()
+    }
+    if(!pending.length)return
+    // Load the nearest yards first. Defer distant uncached layouts across frames.
+    const start=performance.now()
+    while(pending.length){
+      const f=pending.at(-1)
+      if(!f.layout&&distance(f)>50&&performance.now()-start>1.5)break
+      pending.pop()
       const site=f.layout??=layout(f)
       sites.push(site)
       for(const q of site.items){
         if(q.vehicle){
           if(!moved74.has(q.vehicle))parked.push(q.vehicle)
         }else if(q.kind==='gate'){
-          for(const sign of [-1,1])solids.push({x:q.x+3*sign*Math.cos(q.a),y:q.y+3*sign*Math.sin(q.a),L:2.5,B:.4,a:q.a})
+          for(const sign of [-1,1])solid({x:q.x+3*sign*Math.cos(q.a),y:q.y+3*sign*Math.sin(q.a),L:2.5,B:.4,a:q.a})
         }else{
           const [L,B]={trailer:[4.6,2.4],hay:[4,3.4],silo:[4,4],feed:[2.4,2.4],pallet:[2,1.7]}[q.kind]
-          solids.push({...q,L,B})
+          solid({...q,L,B})
         }
       }
     }
@@ -157,6 +191,7 @@ const farmyards=(()=>{
     for(const p of railTraffic.nearby)add(p)
     for(const p of [...parked,...moved74])if(Math.hypot(p.x-x,p.y-y)<170)add(p)
     for(const {f,hens} of sites)for(const o of hens){
+      if(Math.abs(o.x-x)>125||Math.abs(o.y-y)>125)continue
       let threat,best=Infinity
       for(const p of cars){
         const dx=o.x-p.x,dy=o.y-p.y,u=dx*p.c+dy*p.s,v=dy*p.c-dx*p.s
@@ -259,7 +294,9 @@ const farmyards=(()=>{
     for(const p of parked)if(!moved74.has(p)&&Math.abs(X-p.x)<r&&Math.abs(Y-p.y)<r)out.push(p)
   }
   function hit(o){
-    for(const q of solids){
+    const local=obstacles.get((o.x>>5)*65536+(o.y>>5))
+    if(!local)return
+    for(const q of local){
       if(Math.abs(q.x-o.x)>o.L+5||Math.abs(q.y-o.y)>o.L+5)continue
       const h=overlap24(o,q)
       if(h)return [-h.i,-h.j]
