@@ -186,7 +186,7 @@ const farmyards=(()=>{
       cars.push({x:p.x,y:p.y,c,s,speed:moving?dist/dt:0,travel:moving?dist:0,
         l:(p.L*along+p.B*side)/2+.95,w:(p.B*along+p.L*side)/2+.95})
     }
-    if(!railTraffic.driver&&!player.m.spider)for(const p of parts24(player))add(p)
+    if(!pilot&&!railTraffic.driver&&!player.m.spider)for(const p of parts24(player))add(p)
     for(const car of cars24)for(const p of parts24(car))add(p)
     for(const p of railTraffic.nearby)add(p)
     for(const p of [...parked,...moved74])if(Math.hypot(p.x-x,p.y-y)<170)add(p)

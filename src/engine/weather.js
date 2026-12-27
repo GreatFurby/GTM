@@ -661,6 +661,10 @@ function weatherDraw40(w, h, z, shake20, now) {
   g.fillStyle = 'rgb(' + R + ',' + G + ',' + B + ')'
   g.fillRect(0, 0, w, h)
   g.restore()
+  if(pilot?.alt>=135){
+    drawRain40(w,h,now)
+    return
+  }
   drawCloudShadows40(w, h, z, shake20, now)
   drawWetRoads40(w, h, z, shake20, now)
   drawRipples40(w, h, z, shake20, now)

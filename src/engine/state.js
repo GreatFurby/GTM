@@ -57,6 +57,7 @@ const cam = {
 }
 
 let refreshRender653 = true;
+let pilot=null
 function reset() {
   if(typeof player!=='undefined')delete player.fall82;
   refreshRender653 = true;

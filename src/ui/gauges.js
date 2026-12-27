@@ -1,10 +1,10 @@
 function speedometer(w, h, km) {
-  const d = Math.min(176, h * .24, w * .24),
+  const d = pilot?Math.min(176,Math.max(108,h*.255),w*.31):Math.min(176, h * .24, w * .24),
     radius = d / 2
   g.save()
   g.translate(railTraffic.driver?radius+14:w/2, h - radius - insetBottom)
   g.scale(d / 180, d / 180)
-  const dial = railTraffic.driver ? (railTraffic.driver.r.tram?80:160) : (player.m.bike||player.m.horse) ? 60 : Math.max(100, Math.ceil(player.m.max / 100) * 100)
+  const dial = pilot ? pilot.max*3.6 : railTraffic.driver ? (railTraffic.driver.r.tram?80:160) : (player.m.bike||player.m.horse) ? 60 : Math.max(100, Math.ceil(player.m.max / 100) * 100)
   const angle = v => Math.PI * (.75 + 1.5 * v / dial)
 
   function arc(r, a, b, color, width) {
@@ -17,6 +17,28 @@ function speedometer(w, h, km) {
   arc(88, 0, 7, '#cbd7dc', 2)
   g.fillStyle = '#101e27f5';
   g.fill()
+  if(pilot){
+    const altitude=pilot.alt,blue='#7ce3ff',gold='#ffd07a'
+    function band(r,value,start,color){
+      arc(r,start,start+2.56,'#384e5c',8)
+      arc(r,start,start+2.56*clip24(value,0,1),color,8)
+      for(let j=0;j<=10;j++){
+        g.save();g.rotate(start+j*.256)
+        g.fillStyle=color;g.fillRect(r-13,-1,j%5?5:8,2);g.restore()
+      }
+    }
+    band(78,km/dial,Math.PI+.29,gold)
+    band(78,altitude/pilot.ceiling,.29,blue)
+    g.textAlign='center';g.textBaseline='middle'
+    function reading(value,label,y,color){
+      g.fillStyle=color;g.font='bold 14px system-ui';g.fillText(label,0,y-23)
+      g.fillStyle='#fff';g.font='bold 34px monospace';g.fillText(value,0,y+3)
+    }
+    reading(Math.round(km),'KM/H',-23,gold)
+    g.fillStyle='#506675';g.fillRect(-51,4,102,2)
+    reading(altitude<10?altitude.toFixed(1):Math.round(altitude),'ALT · M',44,blue)
+    g.restore();return
+  }
   arc(80, angle(0), angle(dial), '#465963', 5)
   if (km > 0) arc(80, angle(0), angle(Math.min(dial, km)), '#ffca67', 5)
   g.textAlign = 'center';
@@ -73,6 +95,7 @@ function mini(w, h, roads) {
   g.stroke();
   g.clip()
   map17(scale);race52.mini(scale)
+  if(pilot)flight.mini(scale)
   if(!bench)railTraffic.mini(scale)
   if(player.m.spider)spider.mini(scale)
   g.fillStyle = '#14202b';

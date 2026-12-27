@@ -5,6 +5,13 @@ const garage = $('garage'),
 let paintId = 6
 
 function preview24() {
+  if(model24.value==='heli'){
+    flight.preview($('preview24'),'rescue')
+    $('stats24').textContent='Rescue helicopter · E to lift off, A to descend. Z/S for speed, Q/D to steer.'
+    $('msg24').textContent=''
+    paint24.replaceChildren()
+    return
+  }
   const m = fleet[+model24.value],
     o = make24(m, paintId = clip24(paintId, 0, m.paint.length - 1), 0, 0, 0),
     q = $('preview24').getContext('2d')
@@ -43,11 +50,12 @@ function models24() {
   model24.replaceChildren()
   for (const m of fleet)
     if (+cat24.value === m.category) model24.add(new Option(m.name, m.i))
+  if(+cat24.value===5)model24.add(new Option('Rescue helicopter','heli'))
   preview24()
 }
 cat24.onchange = models24;
 model24.onchange = () => {
-  if(fleet[+model24.value].spider)paintId=0
+  if(fleet[+model24.value]?.spider)paintId=0
   preview24()
 }
 $('test24').onclick = () => {
@@ -64,6 +72,7 @@ $('test24').onclick = () => {
   garage.scrollTop = 0
 }
 $('drive24').onclick = () => {
+  if(model24.value==='heli')return flight.here()
   const o = make24(fleet[+model24.value], paintId, x, y, a);
   o.z = altitude20()
   const blocks = nearBuildings(Math.max(45,length24(o.m)+10))

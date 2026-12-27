@@ -5,12 +5,14 @@ function frame(now) {
   const readyV=!inspector40.active&&ready40();if(!inspector40.active)stream99.sampleV(readyV)
   if (!readyV) {
     railTraffic.pause()
+    aviation.pause()
     pauseOffset40+=now-last;
     requestAnimationFrame(frame);
     return
   }
   if (garage.open || menu.open || race52.paused) {
     railTraffic.pause()
+    aviation.pause()
     last = now;
     requestAnimationFrame(frame);
     return
@@ -38,7 +40,8 @@ function frame(now) {
   let dt = clip24(elapsed, .0001, .035);
   last = now;
   const safe99=[x,y];weatherStep40(dt);
-  if(!bench)farmyards.prepare()
+  const high=pilot&&!pilot.heli&&pilot.alt>=135
+  if(!bench&&!high)farmyards.prepare()
   const cab=railTraffic.driver,mech=player.m.spider&&!bench
   const range=mech?Math.hypot(innerWidth,innerHeight)/(2*driveZoom(0))+55:Math.hypot(innerWidth, innerHeight) / 7 + 24 + cam.off + (player.m.extra93?length24(player.m):0)
   let roads = nearRoads(15).filter(r => !r.fixed && !r.lowerT && x + 15 >= r.l17 && x - 15 <= r.r17 && y + 15 >= r.t17 && y - 15 <= r
@@ -51,18 +54,19 @@ function frame(now) {
     drift = held('drift') || keys[' '];
   weatherOnRoad40 = on;
   const preTurn = a;
-  let steer = axis || (held("right56") || keys.ArrowRight || keys.d ? 1 : 0) - (held("left56") || keys.ArrowLeft || keys.a ? 1 : 0);
+  let steer = axis || (held("right56") || keys.ArrowRight || keys.d ? 1 : 0) - (held("left56") || keys.ArrowLeft || (pilot?keys.q:keys.a) ? 1 : 0);
   const m24 = player.m,
     sand30Grip = on || m24.monster ? 1 : sandGrip30(fields),
     traction24 = on ? 1 : m24.dirt * sand30Grip
-  if(!mech&&!cab)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
-  const throttle = touch56.update(race52.running && !sink && !bench) || held("gas") || keys.ArrowUp || keys.w,
+  if(!pilot&&!mech&&!cab)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
+  const throttle = touch56.update(race52.running && !sink && !bench) || held("gas") || keys.ArrowUp || (pilot?keys.z:keys.w),
     down = held("brake") || keys.ArrowDown || keys.s
   if((player.m.bike&&throttle||player.m.horse&&speed>.15)&&!player.fall82)player.pedal82=(player.pedal82||0)+dt*(3+speed*.7);
-  if(!cab)gearbox25(player, speed, dt, throttle || down, forward < -.5)
+  if(!pilot&&!cab)gearbox25(player, speed, dt, throttle || down, forward < -.5)
   audio?.update(speed, on, throttle && forward >= 0 || down && forward < 0, down && forward > 0 || throttle && forward < 0,
     drift, Math.abs(-vx * Math.sin(a) + vy * Math.cos(a)))
-  if(mech){
+  if(pilot)flight.step(dt,steer,throttle,down||drift)
+  else if(mech){
     // Keep walking at real speed on slower displays without making the
     // regular vehicle physics take oversized collision steps.
     const duration=clip24(elapsed,.0001,.1),steps=Math.ceil(duration/.035)
@@ -80,7 +84,7 @@ function frame(now) {
     h = innerHeight,
     z;
   if (!bench) {
-    const gap = (cab?railCab.zoom():driveZoom(speed)) - zoom
+    const gap = (pilot?flight.zoom():cab?railCab.zoom():driveZoom(speed)) - zoom
     zoom += gap * (1 - Math.exp(-dt * (1.5 + Math.min(1.5, Math.abs(gap) * .5))))
   }
   if(mech)zoom=driveZoom(speed)
@@ -88,7 +92,9 @@ function frame(now) {
   sync24();
   if (!bench) {
     railTraffic.step(dt,w,h,z)
+    if(pilot)player.z=100
     if(cab){sync24();player.z=100;railCab.update()}
+    if(!high){
     traffic24(dt, now, w, h, z);
     cycleStep86(dt,now,w,h,z);
     npcWaterStepM(dt,w,h,z);
@@ -96,14 +102,18 @@ function frame(now) {
     railTraffic.contacts()
     streetSeats.step(w,h,z,now)
     farmyards.step(dt,now)
+    }
+    aviation.step(dt)
+    if(!high){
     pedestriansStep40(dt, now, w, h, z);
     beachStep40(dt, now, fields);
     parkLifeStep69(dt,now,w,h,z); soccerStep77(dt,w,h,z); playgroundStep79(dt,w,h,z); boulesStep81(dt,w,h,z); pumpStep89(dt); eqStep97(dt,w,h,z)
+    }
   }
   if(!bench)race52.tick(dt);
   // Finish may open the results dialog halfway through the frame.
   if(race52.results){requestAnimationFrame(frame);return}
-  if(!bench&&!cab)yardStep65(now);
+  if(!bench&&!cab&&!pilot)yardStep65(now);
   if(!bench&&!stream99.has(x,y)&&stream99.has(...safe99)){[x,y]=safe99;vx=vy=0;sync24(true)}
   updateCamera(dt, w, h, z);
 
@@ -137,6 +147,8 @@ function frame(now) {
   g.scale(z, z);
   g.translate(-cam.x, -cam.y);
   g.beginPath();
+  if(!high){
+  g.save()
   g.rect(0,0,W,W);for(const k of stream99.ids(cam.x,cam.y,Math.hypot(viewW,viewH)/z)){const [i,j]=k.split("_").map(Number);if(i>=30||j>=30||i<0||j<0)g.rect(i*500,j*500,500,500)}
   g.clip();
   // Culling and the 3D lean of buildings and trees are centred on the view, so x/y point at the camera while the
@@ -167,6 +179,7 @@ function frame(now) {
   trailPaint(viewW, viewH, z);
   drawApproachesU(Math.hypot(viewW,viewH)/(2*z)+50);
   drawStock(fields, viewW, viewH, z);
+  if(!bench)airside.ground(viewW,viewH,z)
   if(!bench)farmyards.paint()
   yardPaint65(viewW,viewH,z,now,false);
   beachDraw40(fields, viewW, viewH, z, now);
@@ -182,15 +195,22 @@ function frame(now) {
   fuelPaint40(viewW, viewH, z);
   drawSignals40(viewW, viewH, z, now);
   drawHits(now, viewW, viewH, z);
+  if(!bench){
+    airside.towers()
+    if(pilot)flightModel.draw(pilot,aviation.time,true)
+    aviation.render(0,viewW,viewH,z)
+  }
   parkedDraw73(viewW,viewH,z,carX,carY,w,h);race52.paint54();renderCars24(false, viewW, viewH, z);cycleDraw86(false,viewW,viewH,z);race52.cars(false);npcWaterDrawM();
   if(!bench)railTraffic.paint(false,viewW,viewH,z)
   x = carX;
   y = carY
   bridgePaint19(viewW, viewH, z);
-  const belowRail=!mech&&!cab&&!deck19&&!air20
+  const belowRail=!pilot&&!mech&&!cab&&!deck19&&!air20
   if(belowRail)drawRoadPlayer()
   x = cam.x;
   y = cam.y
+  // Ground traffic passes under aircraft wings, above their shadows.
+  if(!bench)aviation.render(1,viewW,viewH,z)
   stream99.railBridges(viewW,viewH,z)
   renderCars24(true, viewW, viewH, z);cycleDraw86(true,viewW,viewH,z);race52.cars(true);
   if(!bench)railTraffic.paint(true,viewW,viewH,z)
@@ -204,7 +224,7 @@ function frame(now) {
     finally{tubePassU=false}
   }
   if(mech)spider.draw()
-  else if(!cab&&!belowRail)drawRoadPlayer()
+  else if(!pilot&&!cab&&!belowRail)drawRoadPlayer()
   function drawRoadPlayer(){
   vehicle20(now);
   if (sink) {
@@ -219,6 +239,11 @@ function frame(now) {
   }
   debris25();
   effects13();
+  if(!bench&&!deck19?.tunnelT)aviation.render(2,viewW,viewH,z)
+  g.restore()
+  }
+  if(pilot&&!pilot.heli&&pilot.alt>60)skyTerrain.draw(pilot,w,h,z)
+  if(pilot)flightModel.draw(pilot,aviation.time)
   g.restore();
   if(!deck19?.tunnelT)weatherDraw40(w, h, z, shake20, now);
   if(mech&&weather40.look.nightness>.1){

@@ -1030,7 +1030,7 @@ function* indexStepsV(k,rows){
 }
 function selectRegion(U,V,force=false){
  const i=F(U/500),j=F(V/500)
- if(!force&&generation&&Math.max(Math.abs(i-cx),Math.abs(j-cy))<12)return
+ if(!force&&generation&&Math.max(Math.abs(i-cx),Math.abs(j-cy))<(pilot?.alt>500?8:12))return
  cx=i;cy=j;generation++;version++;kept=evicted=0
  target=new Set()
  for(let a=i-15;a<=i+15;a++)for(let b=j-15;b<=j+15;b++){

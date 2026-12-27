@@ -79,3 +79,18 @@ body:has(#rHud:not([hidden])) #mechNews{top:calc(var(--t) + 60px)}
  #railHUD{left:var(--l);top:calc(var(--t) + 82px);transform:none;width:min(205px,47vw);font-size:12px;padding:5px}
  #railHUD button{font-size:11px;padding:7px}
 }
+
+body.drivingRail #planesBtn,body:not(.flying) #leaveFlight,
+body.flying :is(#railEntry,#testingBtn53,#rBtn,#drift){display:none}
+#menu #planesBtn,#menu #leaveFlight{color:#86e1ff}
+#planes label{display:block;margin:8px 0}
+#planes select{display:block;width:100%;margin-top:5px;padding:9px;color:white}
+#airPreview{position:static;width:100%;height:auto;background:radial-gradient(#29475d,#132636);border-radius:12px}
+#planes small{line-height:1.55;color:#bed5df}
+#menu #takeOff{background:#96ebcd;color:#102334;width:100%;font-size:16px}
+#flightHUD{position:fixed;left:var(--l);top:calc(var(--t) + 88px);padding:8px;border:1px solid #618295;background:#0c1e30ed;border-radius:12px;line-height:1.45}
+#flightHUD small{font-size:12px}
+#flightHUD button{margin-top:5px;min-width:49px;font-size:13px;border-radius:9px}
+#flightHUD button.active,#flightHUD #landAssist{background:#93e5c7;color:#102334}
+#flightHUD #landAssist{max-width:145px}
+@media(max-height:430px){#flightHUD{top:var(--t);left:calc(var(--l) + 98px);padding:5px}#flightHUD small{display:inline;margin-left:6px}}

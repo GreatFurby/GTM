@@ -96,6 +96,14 @@ const drivingMap = (() => {
       q.lineWidth=4;q.strokeStyle='#102632';q.strokeText(text,u,v)
       q.fillStyle=town?'#fff5cf':'#f0f7fc';q.fillText(text,u,v)
     }
+    if(pilot)for(const f of airports.fields){
+      for(const r of f.runways){
+        q.beginPath();q.moveTo(px(r.start[0]),py(r.start[1]))
+        q.lineTo(px(r.end[0]),py(r.end[1]))
+        q.strokeStyle='#87e9ff';q.lineWidth=Math.max(4,z*r.width);q.stroke()
+      }
+      caption('✈ '+f.name,px(f.x),py(f.y)-15,true)
+    }
     if(showRail)railTraffic.map(q,px,py,z,caption)
     for(const [name,[u,v]] of Object.entries(streetGPS.towns))caption(name,px(u),py(v),true)
     for(const args of labels.reverse())caption(...args,false)

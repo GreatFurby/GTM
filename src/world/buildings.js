@@ -424,7 +424,9 @@ function house(p, lens) {
   poly(roof, palette[1])
   g.save();
   g.clip()
-  if(p.info.barn){
+  if(airside.roof(p,point,L,W)){
+    // Airport roofs are clipped to their mapped footprint.
+  }else if(p.info.barn){
     farmyards.roof(point,L,W,seed)
   }else if (factory65(p,U,V,L,W,type)) {
     factoryRoof65(p,point,L,W,seed,tick13);

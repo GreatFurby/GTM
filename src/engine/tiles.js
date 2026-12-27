@@ -199,6 +199,7 @@ function render17(fields, w, h, z) {
       ground17(fs, 100, 100, 1)
       for (const lot of localObjects(i, j).plans) plot16(g, lot)
       window.drawWest?.(true);paintSurfaces40();window.drawWest?.()
+      airports.ground()
       if (!tile.roads || tile.newRoads) {
         const rs = nearRoads(85).filter(q => !q.fixed && q.l17 < x + 85 && q.r17 > x - 85 && q.t17 < y + 85 && q.b17 > y -
           85)

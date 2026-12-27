@@ -352,7 +352,7 @@ function parcelSurface652(u,v){
  }return surface;
 }
 function surface652(u,v){return hard40(u,v)?'Mapped paving':parcelSurface652(u,v)||(industrialGround64(u,v)?'Asphalt':'Other ground');}
-function paved652(u,v){return stream99.pavedQ(u,v)||['Mapped paving','Asphalt','Concrete','Paving'].includes(surface652(u,v));}
+function paved652(u,v){return airports.onSurface(u,v)||stream99.pavedQ(u,v)||['Mapped paving','Asphalt','Concrete','Paving'].includes(surface652(u,v));}
 
 function streetLotsWest(extra,targetV=lanes){for (const r of extra)
   if (r.w >= 5)

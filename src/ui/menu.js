@@ -6,7 +6,9 @@ onkeydown = e => {
   if (e.ctrlKey || e.altKey || e.metaKey) return
   unlockSound()
   keys[key(e)] = true
-  if (railTraffic.driver){
+  if(pilot){
+    if(!e.repeat&&key(e)==='l')flight.assist()
+  }else if (railTraffic.driver){
     if(!e.repeat&&key(e)==='h')railTraffic.ring()
     if(!e.repeat&&key(e)==='b')railCab.toggleAssist()
   }else if (!bench && key(e) === 'r') recoverVehicle101()
