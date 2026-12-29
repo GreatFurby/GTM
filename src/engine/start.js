@@ -862,7 +862,7 @@ function tick(dt){
  }
  if(!race&&!sink&&!air20){
   const r=gps&&!gps.streetGoal&&gps.expires>clock&&dist(here(),gps)<6.5?gps:null
-  if(r)start(r)
+  if(r&&!onFoot&&!pilot&&!railTraffic.driver)start(r)
  }
  if(race){
   let R=race,t=R.r.t

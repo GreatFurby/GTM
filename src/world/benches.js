@@ -38,7 +38,7 @@ const streetSeats=(()=>{
             nearby.push(b)
           }
     }
-    const cars=pilot||railTraffic.driver||air20||sink||player.m.spider?cars24:[player,...cars24]
+    const cars=onFoot||pilot||railTraffic.driver||air20||sink||player.m.spider?cars24:[player,...cars24]
     for(const b of nearby){
       if(b.broken)continue
       for(const c of cars){

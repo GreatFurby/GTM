@@ -320,6 +320,7 @@ function pedClearRay40(u, v, dx, dy) {
 
 // Pick a clear escape direction, mostly sideways away from the car's travel line.
 function pedChooseDodge40(o, car, cvx, cvy) {
+  if(o.state!=='dodge'&&o.state!=='flee')o.leapAt=tick13
   const sp = Math.hypot(cvx, cvy) || 1,
     ux = cvx / sp,
     uy = cvy / sp,
@@ -369,9 +370,9 @@ function pedStartDodge40(o, car, cvx, cvy) {
 }
 
 // Returns 0 when safe, otherwise the time until the car reaches the expanded footprint.
-function pedThreat40(o, car, cvx, cvy) {
+function pedThreat40(o, car, cvx, cvy, minimum=1.3) {
   const sp = Math.hypot(cvx, cvy)
-  if (sp < 1.3) return 0
+  if (sp < minimum) return 0
   const dx = o.u - car.x,
     dy = o.v - car.y
   if (Math.abs(dx) > 38 || Math.abs(dy) > 38) return 0
@@ -430,17 +431,28 @@ function pedSeparate40(o, car) {
   const lat = hb + .24
   let ox = car.x + lf * cos - sideR * lat * sin,
     oy = car.y + lf * sin + sideR * lat * cos
-  if (!pedFree40(ox, oy, .26)) {
+  if (!pedFree40(ox, oy, .56)) {
     const X = car.x + lf * cos + sideR * lat * sin,
       Y = car.y + lf * sin - sideR * lat * cos
-    if (pedFree40(X, Y, .26)) {
+    if (pedFree40(X, Y, .56)) {
       sideR = -sideR
       ox = X
       oy = Y
+    }else{
+      // Along a wall, try diagonals and bumper ends before a wider leap.
+      let found=false
+      escape:for(const extra of [0,.8,1.6,2.4])for(const forward of [lf,hl+.15,-hl-.15])
+        for(const lateral of [sideR*(lat+extra),-sideR*(lat+extra),lr]){
+          if(Math.abs(forward)<hl&&Math.abs(lateral)<hb)continue
+          const u=car.x+forward*cos-lateral*sin,v=car.y+forward*sin+lateral*cos
+          if(!pedFree40(u,v,.56))continue
+          ox=u;oy=v;sideR=Math.sign(lateral)||sideR;found=true;break escape
+        }
+      if(!found)return false
     }
   }
-  o.u = stream99.has(ox,oy)?ox:o.u
-  o.v = stream99.has(ox,oy)?oy:o.v
+  if(o.state!=='dodge')o.leapAt=tick13
+  o.u=ox;o.v=oy
   o.dodgeUx = -sin * sideR
   o.dodgeUy = cos * sideR
   return true
@@ -494,11 +506,11 @@ function pedestriansStep40(dt, now, w, h, z) {
     people40.length = 0
     pedNext40 = 0
     pedTargetDue40 = 0
-    pedWaitZoom40 = !railTraffic.driver && Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) > 1.2
+    pedWaitZoom40 = !onFoot && !railTraffic.driver && Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) > 1.2
     pedWarm40 = pedWaitZoom40 ? 0 : now + 1500
     pedInit40 = true
   }
-  if (pedWaitZoom40 && (railTraffic.driver||Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) <= 1.2)) {
+  if (pedWaitZoom40 && (onFoot||railTraffic.driver||Math.abs(zoom - driveZoom(Math.hypot(vx, vy))) <= 1.2)) {
     pedWaitZoom40 = false
     pedTargetDue40 = 0
     pedNext40 = now
@@ -512,7 +524,7 @@ function pedestriansStep40(dt, now, w, h, z) {
   }
 
   const movers = []
-  if (!pilot && !railTraffic.driver && !air20 && !sink && !player.m.spider) {
+  if (!onFoot && !pilot && !railTraffic.driver && !air20 && !sink && !player.m.spider) {
     const [pvx, pvy] = velocity25(player)
     movers.push({
       c: player,
@@ -562,6 +574,7 @@ function pedestriansStep40(dt, now, w, h, z) {
         threat = m
       }
     }
+    o.glance15=threat?Math.atan2(threat.c.y-o.v,threat.c.x-o.u):null
     if (o.state !== 'dodge' && threat) pedStartDodge40(o, threat.c, threat.cvx, threat.cvy)
 
     o.fleeing=player.m.spider&&Math.hypot(o.u-x,o.v-y)<230
@@ -707,14 +720,18 @@ function pedestriansStep40(dt, now, w, h, z) {
         } else {
         const pr = pedArc40(o.path, o.idx, o.s, o.dir, pace * dt),
           pp = pedPos40(o.path, pr.idx, pr.s)
-        if (pedFree40(pp[0], pp[1], .26)&&(!o.platform||!stream99.pavedQ(pp[0],pp[1]))) {
-          o.idx = pr.idx
-          o.s = pr.s
-          o.dir = pr.dir
-          o.u = pp[0]
-          o.v = pp[1]
-          o.h += pedWrap40(pp[2] + (o.dir < 0 ? Math.PI : 0) - o.h) * Math.min(1, dt * 9)
-          o.phase += dt * pace * 4.4
+        if (pedFree40(pp[0], pp[1], .56)&&(!o.platform||!stream99.pavedQ(pp[0],pp[1]))) {
+          const aim=streetLife.walkTarget(o,pp[0],pp[1],pp[2]+(pr.dir<0?Math.PI:0),dt)
+          if(aim){
+            o.idx = pr.idx
+            o.s = pr.s
+            o.dir = pr.dir
+            const heading=Math.atan2(aim[1]-o.v,aim[0]-o.u)
+            o.u = aim[0]
+            o.v = aim[1]
+            o.h += pedWrap40(heading-o.h)*Math.min(1,dt*9)
+            o.phase += dt * pace * 4.4
+          }
         } else {
           o.dir = -o.dir
           o.state = 'idle'
@@ -740,68 +757,6 @@ function pedOval40(x, y, a, b, col, ang = 0) {
   g.beginPath()
   g.ellipse(x, y, a, b, ang, 0, Math.PI * 2)
   g.fill()
-}
-
-function pedDraw40(o) {
-  const running = o.state === 'dodge'||o.fleeing,
-    moving = running || o.state === 'walk' || o.state === 'recover' || o.state === 'cross'||o.state==='approach'||o.state==='return'||o.state==='exit',
-    stride = moving ? Math.sin(o.phase) * (running ? .52 : .28) : 0,
-    look = o.look
-  g.save()
-  g.translate(o.u, o.v)
-  g.fillStyle = 'rgba(15,23,18,.28)'
-  g.beginPath()
-  g.ellipse(.24, .3, .47, .33, 0, 0, Math.PI * 2)
-  g.fill()
-  g.rotate(o.h)
-  g.scale(look.scale, look.scale)
-  // Legs and shoes.
-  for (const k of [-1, 1]) {
-    const sx = o.state==='sit' ? .34 : stride*k
-    pedOval40(sx - .12, k * .125, .23, .085, look.pants)
-    pedOval40(sx + .09, k * .125, .095, .075, '#2a2725')
-  }
-  if (look.dress) pedOval40(-.08, 0, .32, .31, look.shirt)
-  // Arms and hands swing with the stride; they spread out when sprinting.
-  for (const k of [-1, 1]) {
-    const ax = -stride * .65 * k + (running ? .05 : 0),
-      ay = k * (running ? .4 : .33)
-    pedOval40(ax, ay, .15, .075, look.shirt, k * (running ? -.35 : .12))
-    pedOval40(ax + (running ? .12 : .13), ay + k * .015, .065, .055, look.skin)
-  }
-  if (look.backpack) {
-    pedOval40(-.22, 0, .16, .22, look.bagCol)
-    pedOval40(-.25, -.08, .06, .05, '#ffffff33')
-  }
-  pedOval40(-.01, 0, .25, .3, look.shirt)
-  pedOval40(.02, -.06, .15, .13, '#ffffff30')
-  const hx = running ? .07 : .035
-  pedOval40(hx, 0, .18, .18, look.skin)
-  pedOval40(hx - .055, 0, .14, .155, look.hair)
-  pedOval40(hx + .045, 0, .11, .12, look.skin)
-  if (look.hat === 1) {
-    pedOval40(hx, 0, .175, .175, look.hatCol)
-    pedOval40(hx + .13, 0, .11, .12, look.hatCol)
-  } else if (look.hat === 2) {
-    pedOval40(hx - .01, 0, .17, .17, look.hatCol)
-    pedOval40(hx - .03, 0, .115, .12, look.hatCol)
-  }
-  if (look.umbrella && weatherRain25 > .12 && !running) {
-    pedOval40(.02, 0, .58, .58, look.umbCol)
-    pedOval40(-.15, -.19, .3, .26, '#ffffff30')
-    g.strokeStyle = 'rgba(20,22,26,.3)'
-    g.lineWidth = .035
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4
-      g.beginPath()
-      g.moveTo(.02, 0)
-      g.lineTo(.02 + Math.cos(a) * .55, Math.sin(a) * .55)
-      g.stroke()
-    }
-    pedOval40(.02, 0, .075, .075, '#3a3d42')
-    pedOval40(.02, 0, .03, .03, '#d9d4c7')
-  }
-  g.restore()
 }
 
 function pedestriansDraw40(w, h, z) {
@@ -944,7 +899,7 @@ function parkLifeStep69(dt,now,w,h,z){
   }
  }
  const movers=[]
- if(!pilot&&!railTraffic.driver&&!air20&&!sink&&!deck19)for(const part of parts24(player))movers.push({c:part,cvx:vx,cvy:vy})
+ if(!onFoot&&!pilot&&!railTraffic.driver&&!air20&&!sink&&!deck19)for(const part of parts24(player))movers.push({c:part,cvx:vx,cvy:vy})
  for(const car of cars24){
   if(Math.hypot(car.x-x,car.y-y)>range+35||Math.abs(car.z)>1.5)continue
   const [cvx,cvy]=velocity25(car)
@@ -980,14 +935,20 @@ function parkLifeStep69(dt,now,w,h,z){
     if(o.wait<=0){if(parkGoal69(o)){o.state='walk';o.wait=1+Math.random()*2}else o.wait=1.5}
    }else if(o.wait<=0||o.state==='walk'){
     const step=Math.min(d,dt*o.walkSpeed),u=o.u+dx/d*step,v=o.v+dy/d*step
-    if(parkFree69(o.f,u,v)){o.state='walk';o.u=u;o.v=v;o.h+=pedWrap40(Math.atan2(dy,dx)-o.h)*Math.min(1,dt*8);o.phase+=step*4.5}
+    if(parkFree69(o.f,u,v)){
+      const aim=streetLife.walkTarget(o,u,v,Math.atan2(dy,dx),dt)
+      if(aim){
+        o.state='walk';o.h+=pedWrap40(Math.atan2(aim[1]-o.v,aim[0]-o.u)-o.h)*Math.min(1,dt*8)
+        o.u=aim[0];o.v=aim[1];o.phase+=step*4.5
+      }
+    }
     else{o.state='idle';o.tx=o.u;o.ty=o.v;o.wait=.65}
    }
   }
   for(const m of movers)if(pedPointInCar40(o.u,o.v,m.c)){
    const old=[o.u,o.v]
    if(pedSeparate40(o,m.c)){
-    if(!parkFree69(o.f,o.u,o.v)){o.u=old[0];o.v=old[1]}
+    if(!pedFree40(o.u,o.v,.4)){o.u=old[0];o.v=old[1]}
     o.state='dodge';o.dodgeUntil=now+900
    }
   }
@@ -1075,7 +1036,7 @@ function soccerStep77(dt,w,h,z){const daytime=weather40.minutes>=480&&weather40.
  if(Math.abs(m.bx)>L&&Math.abs(m.by)<3.66*Math.min(1,L/52.5,B/34)){m.reset=2;m.dx=m.dy=0;m.team=m.bx>0?1:0;}
  else {if(Math.abs(m.bx)>L){m.bx=pedClamp40(m.bx,-L,L);m.dx*=-.45;}if(Math.abs(m.by)>B){m.by=pedClamp40(m.by,-B,B);m.dy*=-.45;}}
  }
- const movers=[];if(!pilot&&!air20&&!sink&&!deck19){const [cvx,cvy]=velocity25(player);for(const c of parts24(player))movers.push({c,cvx,cvy});}for(const p of ps)p.evading78=soccerEscape78(f,p,m,dt,movers);
+ const movers=[];if(!onFoot&&!pilot&&!air20&&!sink&&!deck19){const [cvx,cvy]=velocity25(player);for(const c of parts24(player))movers.push({c,cvx,cvy});}for(const p of ps)p.evading78=soccerEscape78(f,p,m,dt,movers);
  const nearest=[null,null];for(const p of ps){if(p.evading78)continue;const d=Math.hypot(p.U-m.bx,p.V-m.by);if(!nearest[p.t]||d<nearest[p.t].d)nearest[p.t]={p,d};}
  for(const p of ps){if(p.evading78)continue;const dir=p.t?-1:1;let u=p.homeU+m.bx*.28,v=p.homeV+m.by*.24+Math.sin(m.age*.7+p.j*2)*B*.09;
  if(p.j===0){u=-dir*(L-.8);v=pedClamp40(m.by,-B*.19,B*.19);}
@@ -1104,13 +1065,13 @@ else if(t==='round'){g.rotate(phase*.4);disc(0,0,1.2,'#b94d42');disc(0,0,1.02,'#
 else if(t==='spring'){g.rotate(Math.sin(phase)*.12);disc(0,0,.32,'#64696a');rect(-.5,-.23,.9,.46,'#4786b6');disc(.36,0,.29,'#e7bd43');line(.2,-.35,.2,.35,'#ddd');}
 else if(t==='net'){for(let j=0;j<6;j++){const a=j*Math.PI/3,b=(j+1)*Math.PI/3;line(Math.cos(a)*1.6,Math.sin(a)*1.6,Math.cos(b)*1.6,Math.sin(b)*1.6,'#a5a6a0');line(0,0,Math.cos(a)*1.6,Math.sin(a)*1.6,'#a64c38',.08);}for(const rr of [.5,1,1.5]){g.strokeStyle='#a64c38';g.lineWidth=.07;g.beginPath();g.arc(0,0,rr,0,7);g.stroke();}}
 else if(t==='bench'){rect(-.48,-1,.96,2,'#67472d');for(let x=-.3;x<.48;x+=.23)line(x,-1,x,1,'#c69a68',.17);rect(-.58,-1,.23,2,'#a8794d');line(-.59,-1,-.59,1,'#e0b583',.1);for(const y of [-.85,.85])line(-.58,y,.48,y,'#41494a',.13);}else{disc(0,0,.32,'#485a50');disc(0,0,.22,'#202e29');}g.restore();}
-function playgroundStep79(dt,w,h,z){playTime79+=dt;for(const b of playBroken80.values()){if(Math.abs(b.vx)+Math.abs(b.vy)<.03)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.spin*dt;const drag=Math.exp(-4*dt);b.vx*=drag;b.vy*=drag;b.spin*=drag;}if(!pilot&&!air20&&!sink&&!deck19){const [vx,vy]=velocity25(player);const speed=Math.hypot(vx,vy);if(speed>.7)for(const f of playground79){if(!soccerNear77(f,35))continue;for(const e of f[7]){if(playBroken80.has(e))continue;for(const c of parts24(player)){if(!overlap24(c,{x:e[1],y:e[2],a:e[4],L:e[3]*1.35,B:e[3]*1.35}))continue;const k=['bench','bin','spring'].includes(e[0])?.65:.25;playBroken80.set(e,{x:e[1],y:e[2],a:e[4],vx:vx*k,vy:vy*k,spin:Math.min(8,speed*.3)});break;}}}}const day=weather40.minutes>=480&&weather40.minutes<1200;if(!day){playActive79.clear();return;}for(const f of playground79){if(!soccerNear77(f,Math.max(120,Math.hypot(w,h)/(2*z)+20))){playActive79.delete(f);continue;}const eq=f[7].filter(e=>!['bench','bin'].includes(e[0])&&!playBroken80.has(e));if(!eq.length){playActive79.delete(f);continue;}let ps=playActive79.get(f);if(!ps){ps=[];for(let j=0;j<Math.min(12,eq.length*2+1);j++){const e=eq[j%eq.length],look=parkLook69();look.scale*=j%4===0?1:.68;look.umbrella=false;ps.push({u:e[1],v:e[2],h:e[4],phase:0,look,state:'idle',goal:e,timer:Math.random()*5,prefSide:j%2?1:-1});}playActive79.set(f,ps);}const movers=[];if(!pilot&&!air20&&!sink&&!deck19){const [cvx,cvy]=velocity25(player);for(const c of parts24(player))movers.push({c,cvx,cvy});}for(const p of ps){let threat=movers.find(q=>pedThreat40(p,q.c,q.cvx,q.cvy)>0);if(threat&&!(p.escape>0)){pedStartDodge40(p,threat.c,threat.cvx,threat.cvy);p.escape=p.dodgeDur;}if(p.escape>0){p.escape-=dt;const u=p.u+p.dodgeUy*dt*5.8,v=p.v+p.dodgeUx*dt*5.8;const U=p.u+p.dodgeUx*dt*5.8,V=p.v+p.dodgeUy*dt*5.8;if(pedFree40(U,V,.28)){p.u=U;p.v=V;}p.h=Math.atan2(p.dodgeUy,p.dodgeUx);p.state='dodge';p.phase+=dt*20;for(const q of movers)pedSeparate40(p,q.c);continue;}for(const q of movers)pedSeparate40(p,q.c);if(playBroken80.has(p.goal))p.goal=eq[Math.floor(Math.random()*eq.length)];const e=p.goal,dx=e[1]-p.u,dy=e[2]-p.v,dist=Math.hypot(dx,dy);if(dist>.35){const step=Math.min(dist,dt*2.7);p.u+=dx/dist*step;p.v+=dy/dist*step;p.h=Math.atan2(dy,dx);p.phase+=step*5;p.state='dodge';}else{p.state='idle';p.timer-=dt;if(p.timer<0){p.goal=eq[Math.floor(Math.random()*eq.length)];p.timer=3+Math.random()*8;}}}}}
+function playgroundStep79(dt,w,h,z){playTime79+=dt;for(const b of playBroken80.values()){if(Math.abs(b.vx)+Math.abs(b.vy)<.03)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.spin*dt;const drag=Math.exp(-4*dt);b.vx*=drag;b.vy*=drag;b.spin*=drag;}if(!onFoot&&!pilot&&!air20&&!sink&&!deck19){const [vx,vy]=velocity25(player);const speed=Math.hypot(vx,vy);if(speed>.7)for(const f of playground79){if(!soccerNear77(f,35))continue;for(const e of f[7]){if(playBroken80.has(e))continue;for(const c of parts24(player)){if(!overlap24(c,{x:e[1],y:e[2],a:e[4],L:e[3]*1.35,B:e[3]*1.35}))continue;const k=['bench','bin','spring'].includes(e[0])?.65:.25;playBroken80.set(e,{x:e[1],y:e[2],a:e[4],vx:vx*k,vy:vy*k,spin:Math.min(8,speed*.3)});break;}}}}const day=weather40.minutes>=480&&weather40.minutes<1200;if(!day){playActive79.clear();return;}for(const f of playground79){if(!soccerNear77(f,Math.max(120,Math.hypot(w,h)/(2*z)+20))){playActive79.delete(f);continue;}const eq=f[7].filter(e=>!['bench','bin'].includes(e[0])&&!playBroken80.has(e));if(!eq.length){playActive79.delete(f);continue;}let ps=playActive79.get(f);if(!ps){ps=[];for(let j=0;j<Math.min(12,eq.length*2+1);j++){const e=eq[j%eq.length],look=parkLook69();look.scale*=j%4===0?1:.68;look.umbrella=false;ps.push({u:e[1],v:e[2],h:e[4],phase:0,look,state:'idle',goal:e,timer:Math.random()*5,prefSide:j%2?1:-1});}playActive79.set(f,ps);}const movers=[];if(!onFoot&&!pilot&&!air20&&!sink&&!deck19){const [cvx,cvy]=velocity25(player);for(const c of parts24(player))movers.push({c,cvx,cvy});}for(const p of ps){let threat=movers.find(q=>pedThreat40(p,q.c,q.cvx,q.cvy)>0);if(threat&&!(p.escape>0)){pedStartDodge40(p,threat.c,threat.cvx,threat.cvy);p.escape=p.dodgeDur;}if(p.escape>0){p.escape-=dt;const u=p.u+p.dodgeUy*dt*5.8,v=p.v+p.dodgeUx*dt*5.8;const U=p.u+p.dodgeUx*dt*5.8,V=p.v+p.dodgeUy*dt*5.8;if(pedFree40(U,V,.28)){p.u=U;p.v=V;}p.h=Math.atan2(p.dodgeUy,p.dodgeUx);p.state='dodge';p.phase+=dt*20;for(const q of movers)pedSeparate40(p,q.c);continue;}for(const q of movers)pedSeparate40(p,q.c);if(playBroken80.has(p.goal))p.goal=eq[Math.floor(Math.random()*eq.length)];const e=p.goal,dx=e[1]-p.u,dy=e[2]-p.v,dist=Math.hypot(dx,dy);if(dist>.35){const step=Math.min(dist,dt*2.7);p.u+=dx/dist*step;p.v+=dy/dist*step;p.h=Math.atan2(dy,dx);p.phase+=step*5;p.state='dodge';}else{p.state='idle';p.timer-=dt;if(p.timer<0){p.goal=eq[Math.floor(Math.random()*eq.length)];p.timer=3+Math.random()*8;}}}}}
 function playgroundDraw79(w,h,z){for(const f of playground79){if(!soccerNear77(f,Math.hypot(w,h)/(2*z)+5))continue;const ps=playActive79.get(f);for(const e of f[7])playEquipment79(e,!!ps);if(ps)for(const p of ps)pedDraw40(p);}}
 
 const boules81=/*@data boules*/null;
 const boulesActive81=new Map(),boulesBroken81=new Map();
 function boulesGround81(w,h,z){for(const f of boules81){if(!soccerNear77(f,Math.hypot(w,h)/(2*z)+5))continue;poly(f[6],'#c9b58e');g.save();g.beginPath();f[6].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.clip();const xs=f[6].map(p=>p[0]),ys=f[6].map(p=>p[1]);for(let a=Math.floor(Math.min(...xs));a<Math.max(...xs);a+=.55)for(let b=Math.floor(Math.min(...ys));b<Math.max(...ys);b+=.55){g.fillStyle=rnd(a*83+b*17)>.5?'#eee0bc':'#a18c69';g.fillRect(a+rnd(a+b)*.4,b+rnd(a-b)*.4,.09,.07);}g.restore();}}
-function boulesStep81(dt,w,h,z){const movers=[];if(!pilot&&!air20&&!sink&&!deck19){const [cvx,cvy]=velocity25(player);for(const c of parts24(player))movers.push({c,cvx,cvy});}for(const b of boulesBroken81.values()){b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.spin*dt;const k=Math.exp(-4*dt);b.vx*=k;b.vy*=k;b.spin*=k;}for(const f of boules81){if(!soccerNear77(f,Math.max(120,Math.hypot(w,h)/(2*z)+20))){boulesActive81.delete(f);continue;}for(const e of f[7]){if(boulesBroken81.has(e))continue;for(const q of movers){if(Math.hypot(q.cvx,q.cvy)<.7||!overlap24(q.c,{x:e[1],y:e[2],a:e[4],L:e[0]==='bench'?1:e[3]*2,B:e[0]==='bench'?2:.22}))continue;boulesBroken81.set(e,{x:e[1],y:e[2],a:e[4],vx:q.cvx*.45,vy:q.cvy*.45,spin:2});break;}}if(weather40.minutes<480||weather40.minutes>=1200){boulesActive81.delete(f);continue;}let m=boulesActive81.get(f);const L=f[4],B=f[5];if(!m){m={ps:[],balls:[],time:0,turn:0,flight:null};for(let j=0;j<(B>3?6:4);j++){const [u,v]=soccerWorld77(f,-L*.65+(j%2)*.8,(j%3-1)*B*.65);const look=parkLook69();look.umbrella=false;m.ps.push({u,v,h:f[3],phase:0,look,state:'idle',prefSide:j%2?1:-1});}boulesActive81.set(f,m);}let danger=false;for(let j=0;j<m.ps.length;j++){const p=m.ps[j],q=movers.find(q=>pedThreat40(p,q.c,q.cvx,q.cvy)>0);if(q&&!(p.escape>0)){pedStartDodge40(p,q.c,q.cvx,q.cvy);p.escape=p.dodgeDur;}if(p.escape>0){danger=true;p.escape-=dt;const U=p.u+p.dodgeUx*dt*5.8,V=p.v+p.dodgeUy*dt*5.8;if(pedFree40(U,V,.28)){p.u=U;p.v=V;}p.h=Math.atan2(p.dodgeUy,p.dodgeUx);p.state='dodge';p.phase+=dt*20;}else{const collect=m.turn>=m.ps.length*2;const [U,V]=soccerWorld77(f,collect?L*.55+(j%2)*.5:-L*.65+(j===m.turn%m.ps.length?.9:0),(j%3-1)*B*.65);const dx=U-p.u,dy=V-p.v,dist=Math.hypot(dx,dy);if(dist>.18){const step=Math.min(dist,dt*1.6);p.u+=dx/dist*step;p.v+=dy/dist*step;p.h=Math.atan2(dy,dx);p.phase+=step*5;p.state='walk';}else{p.state='idle';p.h=f[3];}}for(const q of movers)pedSeparate40(p,q.c);}if(danger)continue;m.time+=dt;if(m.flight){const b=m.flight;b.t=Math.min(1,b.t+dt/1.6);if(b.t===1){m.balls.push([b.U,b.V]);m.flight=null;}}if(m.turn>=m.ps.length*2){if(m.time>7){m.turn=0;m.time=0;m.balls=[];}}else if(m.time>3.5&&!m.flight){const p=m.ps[m.turn%m.ps.length];const [U,V]=soccerWorld77(f,L*.55+(Math.random()-.5)*Math.min(2,L*.4),(Math.random()-.5)*B*.8);m.flight={u:p.u,v:p.v,U,V,t:0};m.turn++;m.time=0;}}}
+function boulesStep81(dt,w,h,z){const movers=[];if(!onFoot&&!pilot&&!air20&&!sink&&!deck19){const [cvx,cvy]=velocity25(player);for(const c of parts24(player))movers.push({c,cvx,cvy});}for(const b of boulesBroken81.values()){b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.spin*dt;const k=Math.exp(-4*dt);b.vx*=k;b.vy*=k;b.spin*=k;}for(const f of boules81){if(!soccerNear77(f,Math.max(120,Math.hypot(w,h)/(2*z)+20))){boulesActive81.delete(f);continue;}for(const e of f[7]){if(boulesBroken81.has(e))continue;for(const q of movers){if(Math.hypot(q.cvx,q.cvy)<.7||!overlap24(q.c,{x:e[1],y:e[2],a:e[4],L:e[0]==='bench'?1:e[3]*2,B:e[0]==='bench'?2:.22}))continue;boulesBroken81.set(e,{x:e[1],y:e[2],a:e[4],vx:q.cvx*.45,vy:q.cvy*.45,spin:2});break;}}if(weather40.minutes<480||weather40.minutes>=1200){boulesActive81.delete(f);continue;}let m=boulesActive81.get(f);const L=f[4],B=f[5];if(!m){m={ps:[],balls:[],time:0,turn:0,flight:null};for(let j=0;j<(B>3?6:4);j++){const [u,v]=soccerWorld77(f,-L*.65+(j%2)*.8,(j%3-1)*B*.65);const look=parkLook69();look.umbrella=false;m.ps.push({u,v,h:f[3],phase:0,look,state:'idle',prefSide:j%2?1:-1});}boulesActive81.set(f,m);}let danger=false;for(let j=0;j<m.ps.length;j++){const p=m.ps[j],q=movers.find(q=>pedThreat40(p,q.c,q.cvx,q.cvy)>0);if(q&&!(p.escape>0)){pedStartDodge40(p,q.c,q.cvx,q.cvy);p.escape=p.dodgeDur;}if(p.escape>0){danger=true;p.escape-=dt;const U=p.u+p.dodgeUx*dt*5.8,V=p.v+p.dodgeUy*dt*5.8;if(pedFree40(U,V,.28)){p.u=U;p.v=V;}p.h=Math.atan2(p.dodgeUy,p.dodgeUx);p.state='dodge';p.phase+=dt*20;}else{const collect=m.turn>=m.ps.length*2;const [U,V]=soccerWorld77(f,collect?L*.55+(j%2)*.5:-L*.65+(j===m.turn%m.ps.length?.9:0),(j%3-1)*B*.65);const dx=U-p.u,dy=V-p.v,dist=Math.hypot(dx,dy);if(dist>.18){const step=Math.min(dist,dt*1.6);p.u+=dx/dist*step;p.v+=dy/dist*step;p.h=Math.atan2(dy,dx);p.phase+=step*5;p.state='walk';}else{p.state='idle';p.h=f[3];}}for(const q of movers)pedSeparate40(p,q.c);}if(danger)continue;m.time+=dt;if(m.flight){const b=m.flight;b.t=Math.min(1,b.t+dt/1.6);if(b.t===1){m.balls.push([b.U,b.V]);m.flight=null;}}if(m.turn>=m.ps.length*2){if(m.time>7){m.turn=0;m.time=0;m.balls=[];}}else if(m.time>3.5&&!m.flight){const p=m.ps[m.turn%m.ps.length];const [U,V]=soccerWorld77(f,L*.55+(Math.random()-.5)*Math.min(2,L*.4),(Math.random()-.5)*B*.8);m.flight={u:p.u,v:p.v,U,V,t:0};m.turn++;m.time=0;}}}
 function boulesDraw81(w,h,z){for(const f of boules81){if(!soccerNear77(f,Math.hypot(w,h)/(2*z)+5))continue;for(const e of f[7]){const b=boulesBroken81.get(e);if(e[0]==='bench'&&!b){playEquipment79(e,false);continue;}g.save();g.translate(b?b.x:e[1],b?b.y:e[2]);g.rotate(b?b.a:e[4]);g.fillStyle='#59422e';g.fillRect(-e[3],-.12,e[3]*2,.24);g.fillStyle='#a98255';g.fillRect(-e[3],-.12,e[3]*2,.10);g.restore();}const m=boulesActive81.get(f);if(!m)continue;const jack=soccerWorld77(f,f[4]*.55,0);disc(...jack,.12,'#e9b33a');for(const b of m.balls){disc(...b,.16,'#51575a');disc(b[0]-.04,b[1]-.04,.075,'#e3e5e3');}if(m.flight){const b=m.flight,t=b.t;disc(b.u+(b.U-b.u)*t,b.v+(b.V-b.v)*t-Math.sin(t*Math.PI)*.65,.16,'#c8ccce');}for(const p of m.ps)pedDraw40(p);}}
 
 const eqData97=[[[[3749.6,13602.8],[3770.1,13580.3],[3716.4,13534.4],[3697.3,13556.8],[3749.6,13602.8]],[3697.3,13534.4,3770.1,13602.8],2093],[[[11727.1,8406.9],[11724.3,8407.0],[11701.0,8410.7],[11689.1,8339.7],[11736.7,8329.9],[11748.6,8402.9],[11727.1,8406.9]],[11689.1,8329.9,11748.6,8410.7],3540]];
@@ -1121,5 +1082,82 @@ const makeRiding=([p,b,area],idx)=>{const [l,t,r,k]=b,points=[];for(let X=l+3;X<
 function eqNear97(f,r){return x>=f.b[0]-r&&x<=f.b[2]+r&&y>=f.b[1]-r&&y<=f.b[3]+r}
 function eqGround97(w,h,z){for(const f of eq97){if(!eqNear97(f,Math.hypot(w,h)/z/2+5))continue;poly(f.p,'#cbb48d');g.save();g.beginPath();f.p.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.clip();for(let X=f.b[0];X<f.b[2];X+=1.5)for(let Y=f.b[1];Y<f.b[3];Y+=1.5){g.fillStyle=rnd(X*37+Y*13)>.5?'#ffffff20':'#60472920';g.fillRect(X+rnd(X+Y),Y+rnd(X-Y),.4,.15)}g.restore()}}
 let eqJump97=0;
-function eqStep97(dt,w,h,z){eqJump97=Math.max(0,eqJump97-dt);const day=weather40.minutes>=480&&weather40.minutes<1200;for(const f of eq97){if(!eqNear97(f,Math.max(150,Math.hypot(w,h)/z/2+20))){f.riders=[];continue}for(const o of [...f.fences,...f.jumps]){if(o.broken){o.x+=o.vx*dt;o.y+=o.vy*dt;o.a+=o.spin*dt;o.vx*=Math.exp(-5*dt);o.vy*=Math.exp(-5*dt);o.spin*=Math.exp(-5*dt);continue}if(pilot||sink||deck19||air20)continue;const [V,W]=velocity25(player),sp=Math.hypot(V,W);if(o.jump&&player.m.horse&&!player.m.carriage&&sp>3&&Math.abs(Math.sin(player.a-o.a))>.8&&Math.hypot(x-o.x,y-o.y)<sp*.45+1&&Math.abs(x-o.x)<1.4)eqJump97=.65;if(sp>.8&&!(o.jump&&eqJump97>0)&&parts24(player).some(c=>overlap24(c,o))){o.broken=true;o.vx=V*.35;o.vy=W*.35;o.spin=sp*.25}}if(!day||!f.points.length){f.riders=[];continue}if(!f.riders.length){const model=fleet.find(m=>m.horse&&!m.carriage);for(let i=0;i<Math.min(3,Math.max(1,Math.floor(f.area/1800)));i++){const p=f.points[Math.floor(rnd(i+f.area)*f.points.length)];f.riders.push({m:model,color:i%model.paint.length,x:p[0],y:p[1],a:0,speed:0,pedal82:0,target:null,j:0})}}for(const o of f.riders){o.j=Math.max(0,o.j-dt);const near=Math.hypot(o.x-x,o.y-y)<9;const valid=p=>{const d=Math.hypot(p[0]-o.x,p[1]-o.y);return d>4&&[.25,.5,.75,1].every(t=>eqClear97(f.p,o.x+(p[0]-o.x)*t,o.y+(p[1]-o.y)*t,2))};if(!o.target||Math.hypot(o.x-o.target[0],o.y-o.target[1])<1||near){const opts=f.points.filter(p=>valid(p)&&(!near||Math.hypot(p[0]-x,p[1]-y)>Math.hypot(o.x-x,o.y-y)+2));o.target=opts.length?opts[Math.floor(Math.random()*opts.length)]:null}if(!o.target){o.speed=0;continue}const dx=o.target[0]-o.x,dy=o.target[1]-o.y,D=Math.hypot(dx,dy);o.a=Math.atan2(dy,dx);o.speed=near?5:3.4;const step=Math.min(D,o.speed*dt);o.x+=dx/D*step;o.y+=dy/D*step;o.pedal82+=step*3;for(const j of f.jumps)if(!j.broken&&Math.abs(Math.sin(o.a-j.a))>.7&&Math.hypot(o.x-j.x,o.y-j.y)<2&&Math.abs(o.x-j.x)<1.4&&!o.j)o.j=.65}}}
+function eqStep97(dt,w,h,z){eqJump97=Math.max(0,eqJump97-dt);const day=weather40.minutes>=480&&weather40.minutes<1200;for(const f of eq97){if(!eqNear97(f,Math.max(150,Math.hypot(w,h)/z/2+20))){f.riders=[];continue}for(const o of [...f.fences,...f.jumps]){if(o.broken){o.x+=o.vx*dt;o.y+=o.vy*dt;o.a+=o.spin*dt;o.vx*=Math.exp(-5*dt);o.vy*=Math.exp(-5*dt);o.spin*=Math.exp(-5*dt);continue}if(onFoot||pilot||sink||deck19||air20)continue;const [V,W]=velocity25(player),sp=Math.hypot(V,W);if(o.jump&&player.m.horse&&!player.m.carriage&&sp>3&&Math.abs(Math.sin(player.a-o.a))>.8&&Math.hypot(x-o.x,y-o.y)<sp*.45+1&&Math.abs(x-o.x)<1.4)eqJump97=.65;if(sp>.8&&!(o.jump&&eqJump97>0)&&parts24(player).some(c=>overlap24(c,o))){o.broken=true;o.vx=V*.35;o.vy=W*.35;o.spin=sp*.25}}if(!day||!f.points.length){f.riders=[];continue}if(!f.riders.length){const model=fleet.find(m=>m.horse&&!m.carriage);for(let i=0;i<Math.min(3,Math.max(1,Math.floor(f.area/1800)));i++){const p=f.points[Math.floor(rnd(i+f.area)*f.points.length)];f.riders.push({m:model,color:i%model.paint.length,x:p[0],y:p[1],a:0,speed:0,pedal82:0,target:null,j:0})}}for(const o of f.riders){o.j=Math.max(0,o.j-dt);const near=Math.hypot(o.x-x,o.y-y)<9;const valid=p=>{const d=Math.hypot(p[0]-o.x,p[1]-o.y);return d>4&&[.25,.5,.75,1].every(t=>eqClear97(f.p,o.x+(p[0]-o.x)*t,o.y+(p[1]-o.y)*t,2))};if(!o.target||Math.hypot(o.x-o.target[0],o.y-o.target[1])<1||near){const opts=f.points.filter(p=>valid(p)&&(!near||Math.hypot(p[0]-x,p[1]-y)>Math.hypot(o.x-x,o.y-y)+2));o.target=opts.length?opts[Math.floor(Math.random()*opts.length)]:null}if(!o.target){o.speed=0;continue}const dx=o.target[0]-o.x,dy=o.target[1]-o.y,D=Math.hypot(dx,dy);o.a=Math.atan2(dy,dx);o.speed=near?5:3.4;const step=Math.min(D,o.speed*dt);o.x+=dx/D*step;o.y+=dy/D*step;o.pedal82+=step*3;for(const j of f.jumps)if(!j.broken&&Math.abs(Math.sin(o.a-j.a))>.7&&Math.hypot(o.x-j.x,o.y-j.y)<2&&Math.abs(o.x-j.x)<1.4&&!o.j)o.j=.65}}}
 function eqDraw97(w,h,z){for(const f of eq97){if(!eqNear97(f,Math.hypot(w,h)/z/2+5))continue;for(const o of [...f.fences,...f.jumps]){g.save();g.translate(o.x,o.y);g.rotate(o.a);if(o.broken)g.scale(1,.55);if(o.jump){for(const v of [-1,1]){g.fillStyle='#eee5d3';g.fillRect(v*1.5-.14,-.55,.28,1.1);g.fillStyle='#a93632';g.fillRect(v*1.5-.18,-.18,.36,.36)}for(let i=0;i<8;i++){g.fillStyle=i%2?'#f4eee4':'#bd3631';g.fillRect(-1.5+i*.375,-.09,.375,.18)}}else{g.fillStyle='#5e432d';g.fillRect(-o.L/2,-.12,o.L,.24);g.fillStyle='#b58c5b';g.fillRect(-o.L/2,-.08,o.L,.1);g.fillStyle='#745336';g.fillRect(-o.L/2-.12,-.2,.24,.4)}g.restore()}for(const o of f.riders){g.save();g.translate(o.x,o.y);g.rotate(o.a);const lift=o.j?Math.sin(o.j/.65*Math.PI)*.12:0;g.scale(1+lift,1+lift);horseDraw94(g,o);g.restore()}}}
+
+// The canopy sits above the same walker in every weather condition.
+function umbrella15(o){
+  g.save()
+  const scale=o.look.scale||1
+  g.scale(scale,scale)
+  g.translate(.155+Math.sin(o.phase||0)*.018,.068)
+  pedOval40(.065,.092,.524,.509,'#1020373a')
+  const panel=Math.PI/4
+  for(let i=0;i<8;i++){
+    const a=panel*i,b=a+panel,m=a+panel/2
+    g.beginPath();g.moveTo(0,0)
+    g.lineTo(.516*Math.cos(a),.516*Math.sin(a))
+    g.quadraticCurveTo(.476*Math.cos(m),.476*Math.sin(m),.516*Math.cos(b),.516*Math.sin(b))
+    g.closePath()
+    g.fillStyle=o.look.umbCol;g.fill()
+    const shade=Math.cos(m+1)
+    g.fillStyle=shade>0?'rgba(255,255,255,'+.18*shade+')':'rgba(8,15,33,'+(-.28*shade)+')'
+    g.fill()
+    g.lineWidth=.008;g.strokeStyle='#0a152740';g.stroke()
+  }
+  pedOval40(0,0,.043,.043,'#263345')
+  pedOval40(.008,-.009,.019,.019,'#a8b8ba')
+  g.restore()
+}
+
+function pedDraw40(o) {
+  const l=o.look,swim=o.swim,fall=o.prone||0,run=o.state==='run'||o.state==='dodge'||o.fleeing
+  const moving=run||['walk','recover','cross','approach','return','exit'].includes(o.state)
+  g.save();g.translate(o.u,o.v)
+  if(swim){
+    const t=tick13*.002%1
+    for(const k of [0,.5]){
+      const r=(t+k)%1
+      g.strokeStyle='rgba(216,249,255,'+(.65*(1-r))+')';g.lineWidth=.035
+      g.beginPath();g.ellipse(0,0,.4+r*.54,.36+r*.38,o.h,0,Math.PI*2);g.stroke()
+    }
+    if(o.state==='run')for(let i=0;i<6;i++){
+      const t=(tick13*.0025+i/6)%1,s=i%2?1:-1
+      pedOval40(-.55*t*Math.cos(o.h)-s*(.22+.4*t)*Math.sin(o.h),
+        -.55*t*Math.sin(o.h)+s*(.22+.4*t)*Math.cos(o.h),.046*(1-t),.033*(1-t),'#dffaffb0')
+    }
+  }else{
+    pedOval40(.13,.14,.29+fall*.55,.26,'#15182642',o.h)
+    // Foot contact and a softer, wider cast shadow.
+    pedOval40(.055,.055,.29+fall*.48,.194,'#0c142143',o.h)
+    pedOval40(.245,.264,.253,.207,'#0e18231f',.78)
+  }
+  if(o.state==='dodge'&&tick13-o.leapAt<380){
+    const lift=Math.sin(Math.PI*clip24((tick13-o.leapAt)/380,0,1))
+    g.translate(-.085*lift,-.095*lift)
+    g.scale(1+.12*lift,1+.12*lift)
+  }
+  g.rotate(o.h)
+  const pose=swim?'swim':run?'run':moving?'walk':o.state
+  figure15(g,l,o.phase,pose,0,fall,o.angry&&o.gesture,o.glance15==null?0:clip24(wrap24(o.glance15-o.h),-.65,.65))
+  if(l.umbrella&&weatherRain25>.12&&!swim&&!run&&!o.angry&&!o.fall&&!fall)umbrella15(o)
+  if(swim)pedOval40(-.19,0,.24,.31,'#468cac68')
+  g.restore()
+  if(o.angry&&o.gesture){
+    g.save();g.translate(o.u,o.v);g.rotate(cam.a+Math.PI/2)
+    const r=Math.max(.21,9/zoom)
+    disc(0,-.7-r,r,'#c33a2a')
+    g.fillStyle='white';g.font='bold '+r*1.6+'px system-ui';g.textAlign='center';g.textBaseline='middle'
+    g.fillText('!',0,-.7-r);g.restore()
+  }
+}
+
+// The same figure is posed in world space on foot and in saddle space on rides.
+// Local +X is forward. Joint positions follow gait, pedals or stirrups.
+function rider15(q,o,horse=false){
+  const racing=o.m.i===25
+  q.save()
+  q.translate(horse?-.12:racing?-.025:-.105,(o.turn||0)*.04)
+  figure15(q,streetLife.riderLook(o),o.pedal82||0,horse?'horse':racing?'race':'bike',o.B)
+  q.restore()
+}

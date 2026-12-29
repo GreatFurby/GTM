@@ -408,7 +408,7 @@ function populate24(radius, now) {
       }
       if (!motor && o.route.length < 2 || o.route.reduce((d, r) => d + r.L, -o.d) < 80 || parts24(o).some(t => obstacle24(t,
           true)) || cars24.some(b => contact24(b, o))) continue
-      if(race52.suppressed60(o))continue
+      if(streetLife.occupied&&streetLife.parkedCollision(o)||race52.suppressed60(o))continue
       cars24.push(o);
       active++
     }
@@ -589,7 +589,7 @@ function traffic24(dt, now, w, h, z) {
   if(race52.noTraffic61){cars24.length=0;return}
   const radius = Math.hypot(w, h) / (2 * z),
     cap = Math.ceil(density24[count24] * trafficFactor40(weather40.minutes)),
-    all = pilot||sink||race52.results||player.m.spider||railTraffic.driver ? [...race52.vehicles()] : [player, ...race52.vehicles()]
+    all = onFoot||pilot||sink||race52.results||player.m.spider||railTraffic.driver ? [...race52.vehicles()] : [player, ...race52.vehicles()]
   for (let i = cars24.length - 1; i >= 0; i--) {
     const o = cars24[i],
       D = Math.hypot(o.x - x, o.y - y)
@@ -615,7 +615,8 @@ function traffic24(dt, now, w, h, z) {
     }
     const m = o.m
     const bendLimit = Math.sqrt((o.tail ? 3.2 : o.m.bus ? 3.8 : 5.2) / Math.max(.0001, Math.abs(o.curve27)))
-    const v = o.hold > 0 || o.reverse27 > 0 ? 0 : Math.min(o.target, bendLimit, o.error27 > 5 ? 4 : Infinity)
+    let v = o.hold > 0 || o.reverse27 > 0 ? 0 : Math.min(o.target, bendLimit, o.error27 > 5 ? 4 : Infinity)
+    if(onFoot||streetLife.occupied)v=streetLife.yieldTo(o,v,now)
     o.braking = v < o.speed - .6
     o.speed += clip24(v - o.speed, -dt * m.brake * (v < o.speed * .5 ? 1 : .45 + .1 * o.style), dt * m.acc * (.5 + .13 * o
       .style))
@@ -635,7 +636,7 @@ function traffic24(dt, now, w, h, z) {
     const change = dt * Math.min(2.7, o.speed * .32)
     o.shift += clip24((o.pass || o.fast26 ? -o.lane : 0) - o.shift, -change, change)
     pose24(o, dt)
-    let blocked = false
+    let blocked = streetLife.occupied&&streetLife.parkedCollision(o)
     for (const b of all) {
       if (b === o) continue
       if (Math.abs(o.x - b.x) > 35 || Math.abs(o.y - b.y) > 35) continue
@@ -711,20 +712,47 @@ function cycleBuild86(){if(cycleReady86)return;cycleReady86=true;
  for(const [id,w,p,one] of cyclePaths86)for(let i=1;i<p.length;i++){if(one>=0)add(...p[i-1],...p[i],w,true,id,null,0,i-1,i);if(one<=0)add(...p[i],...p[i-1],w,true,id,null,0,i,i-1)}
 }
 function cycleNext86(e){let options=cycleNodes86.get(e.to)||[];let best=null,score=-1;for(const n of options){if(n.to===e.from)continue;const dot=e.c*n.c+e.s*n.s;if(dot<-.65)continue;const v=Math.random()*(n.path?4:1)*(1+Math.max(0,dot)*2);if(v>score){best=n;score=v}}return best}
-function cyclePose86(o){const e=o.route[0],edge=Math.max(0,e.w/2-o.B/2-.12),side=e.path?Math.min(.45,e.w*.19):Math.min(edge,Math.max(.45,e.w*.34));const offset=o.club?clip24((o.packOffset88??side)+o.extra,-edge,edge):Math.min(edge,side+o.extra);return [e.X+e.c*o.d-e.s*offset,e.Y+e.s*o.d+e.c*offset]}
+// Sample the bike's footprint along the route, including the front wheel.
+// Prefer the usual lane and slide towards a clear part of the same path.
+function cycleClear86(o,e,d,offset){
+  const u=e.X+e.c*d-e.s*offset,v=e.Y+e.s*d+e.c*offset
+  return !wall24({x:u,y:v,a:e.a,L:o.L+.16,B:o.B+.16},blocks24.get((u>>6)*512+(v>>6))||[])
+}
+function cyclePose86(o){
+  const e=o.route[0],edge=Math.max(0,e.w/2-o.B/2-.12)
+  const side=e.path?Math.min(.45,e.w*.19):Math.min(edge,Math.max(.45,e.w*.34))
+  let offset=clip24((o.club?o.packOffset88??side:side)+o.extra,-edge,edge)
+  if(!o.z){
+    const ahead=Math.min(e.L,o.d+1.6)
+    if(!cycleClear86(o,e,o.d,offset)||!cycleClear86(o,e,ahead,offset)){
+      search:for(let i=.24;i<=2*edge+.24;i+=.24)for(const sign of [-1,1]){
+        const alt=clip24(offset+i*sign,-edge,edge)
+        if(cycleClear86(o,e,o.d,alt)&&cycleClear86(o,e,ahead,alt)){
+          offset=alt;break search
+        }
+      }
+    }
+  }
+  return [e.X+e.c*o.d-e.s*offset,e.Y+e.s*o.d+e.c*offset]
+}
 function cyclePack88(o,e,oncoming,t){const edge=Math.max(0,e.w/2-o.B/2-.12),outer=Math.min(edge,e.path?e.w*.22:e.w*.39);const wide=o.pack88.wide&&!oncoming&&!e.path&&e.w>=5.5;const span=Math.min(outer+(wide?edge*.75:0),Math.max(0,(o.cols88-1)*1.02));const narrow=e.path||e.w<4;const fraction=o.cols88>1?o.col88/(o.cols88-1):0;return clip24(outer-(narrow?Math.min(span,.35):span)*fraction+Math.sin(t*.0012+o.pack88.phase+o.col88)*.10,-edge,edge)}
 function cycleHeight86(o){const e=o.route[0];let b=e.r?roadDeck63(e.r,o.x,o.y):bridges19.find(b=>b.path70&&b.source70===e.id);o.z=0;if(b){const p=project19(b,o.x,o.y);if(p.d<b.rail+1)o.z=height20(b,p.s)}}
 function cycleStep86(dt,now,w,h,z){if(race52.noTraffic61){cyclists86.length=0;return}cycleBuild86();const radius=Math.hypot(w,h)/(2*z),hour=weather40.minutes/60,night=hour<6||hour>=21;const urban=urban24.get(cell24(x,y))||0,cap=count24===0?0:Math.min(45,Math.round((night?5:18+Math.min(15,urban))*count24/2));
- if(now>cycleSpawn86&&cyclists86.length<cap){cycleSpawn86=now+650;const candidates=[];for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)for(const q of cycleBins86.get(cell24(x+i*128,y+j*128))||[]){const e=q.e,D=Math.hypot(e.X+e.c*q.d-x,e.Y+e.s*q.d-y);if(D>radius+35&&D<radius+270)candidates.push(q)}if(candidates.length){let q=candidates[Math.random()*candidates.length|0];for(let i=0;i<4&&!q.e.path;i++){const t=candidates[Math.random()*candidates.length|0];if(t.e.path)q=t}const e=q.e,club=!night&&!e.path&&e.k>=2&&Math.random()<.30,group=club?6+(Math.random()*11|0):Math.random()<.27?2:1,model=club?25:Math.random()<.65?22:Math.random()<.7?24:23,color=Math.random()*6|0,pace=club?9+Math.random()*2:3.6+Math.random()*2.5;const route=[e];while(route.length<80&&route.reduce((a,b)=>a+b.L,0)<450){const n=cycleNext86(route.at(-1));if(!n)break;route.push(n)}const pack=club?{wide:Math.random()<.30,phase:Math.random()*6}:null,cols=club?Math.max(1,Math.min(pack.wide?4:3,Math.floor((e.w*(pack.wide?.8:.48))/.85))):1;for(let i=0;i<Math.min(group,cap-cyclists86.length+ i);i++){let D=q.d+Math.floor(i/cols)*3.1+(club?(i%cols)*.38:0),j=0;while(j<route.length-1&&D>route[j].L){D-=route[j].L;j++}if(D>route[j].L)break;const m=fleet[model],o={m,L:m.L,B:m.B,color:club?color:Math.random()*6|0,route:route.slice(j),d:D,extra:0,speed:pace,pace,a:route[j].a,z:0,pedal82:Math.random()*6,club,avoid:0,pack88:pack,col88:i%cols,cols88:cols};if(club)o.packOffset88=cyclePack88(o,route[j],false,0);[o.x,o.y]=cyclePose86(o);cycleHeight86(o);if(Math.hypot(o.x-x,o.y-y)>radius+20&&!cyclists86.some(b=>(club&&b.pack88===pack?contact24(o,b):Math.hypot(b.x-o.x,b.y-o.y)<2))&&!cars24.some(b=>contact24(o,b)))cyclists86.push(o)}}}
+ if(now>cycleSpawn86&&cyclists86.length<cap){cycleSpawn86=now+650;const candidates=[];for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)for(const q of cycleBins86.get(cell24(x+i*128,y+j*128))||[]){const e=q.e,D=Math.hypot(e.X+e.c*q.d-x,e.Y+e.s*q.d-y);if(D>radius+35&&D<radius+270)candidates.push(q)}if(candidates.length){let q=candidates[Math.random()*candidates.length|0];for(let i=0;i<4&&!q.e.path;i++){const t=candidates[Math.random()*candidates.length|0];if(t.e.path)q=t}const e=q.e,club=!night&&!e.path&&e.k>=2&&Math.random()<.30,group=club?6+(Math.random()*11|0):Math.random()<.27?2:1,model=club?25:Math.random()<.65?22:Math.random()<.7?24:23,color=Math.random()*6|0,pace=club?9+Math.random()*2:3.6+Math.random()*2.5;const route=[e];while(route.length<80&&route.reduce((a,b)=>a+b.L,0)<450){const n=cycleNext86(route.at(-1));if(!n)break;route.push(n)}const pack=club?{wide:Math.random()<.30,phase:Math.random()*6}:null,cols=club?Math.max(1,Math.min(pack.wide?4:3,Math.floor((e.w*(pack.wide?.8:.48))/.85))):1;for(let i=0;i<Math.min(group,cap-cyclists86.length+ i);i++){let D=q.d+Math.floor(i/cols)*3.1+(club?(i%cols)*.38:0),j=0;while(j<route.length-1&&D>route[j].L){D-=route[j].L;j++}if(D>route[j].L)break;const m=fleet[model],o={m,L:m.L,B:m.B,color:club?color:Math.random()*6|0,route:route.slice(j),d:D,extra:0,speed:pace,pace,a:route[j].a,z:0,pedal82:Math.random()*6,club,avoid:0,pack88:pack,col88:i%cols,cols88:cols};if(club)o.packOffset88=cyclePack88(o,route[j],false,0);[o.x,o.y]=cyclePose86(o);cycleHeight86(o);if((o.z||!obstacle24(o))&&Math.hypot(o.x-x,o.y-y)>radius+20&&!cyclists86.some(b=>(club&&b.pack88===pack?contact24(o,b):Math.hypot(b.x-o.x,b.y-o.y)<2))&&!cars24.some(b=>contact24(o,b)))cyclists86.push(o)}}}
  for(let i=cyclists86.length-1;i>=0;i--){const o=cyclists86[i];if(Math.hypot(o.x-x,o.y-y)>radius+420||o.dead){cyclists86.splice(i,1);continue}const e=o.route[0];const fleeing=player.m.spider&&Math.hypot(o.x-x,o.y-y)<210;let want=fleeing?(spider.blocked(o)?0:o.pace*1.45):Math.min(o.pace,signalSpeed40(o,now));let threat=null;for(const b of player.m.spider?cars24:[player,...cars24]){if(Math.abs(b.z-o.z)>1.65)continue;const dx=b.x-o.x,dy=b.y-o.y,D=Math.hypot(dx,dy);if(D>18)continue;const f=dx*e.c+dy*e.s,l=dy*e.c-dx*e.s;if(f>0&&Math.abs(l)<(b.B+o.B)/2+.5)want=Math.min(want,Math.max(0,(f-b.L/2-2)*1.3));if(D<9&&b.speed>2&&Math.cos(b.a-Math.atan2(-dy,-dx))>.5)threat=b;const hit=contact24(o,b);if(hit&&!o.fall){cycleImpact87(o,b,hit);if(o.fall)break;want=0}}
  if(o.fall){const f=o.fall;f.t+=dt;if(f.slide>0){const step=Math.min(f.slide,dt*Math.max(1,f.slide*2.8));o.x+=f.ux*step;o.y+=f.uy*step;f.slide-=step;o.a+=f.spin*dt;f.spin*=Math.exp(-dt*3);for(const b of [player,...cars24]){const h=contact24(o,b);if(h){o.x-=h.i*(h.d+.04);o.y-=h.j*(h.d+.04);f.slide=0}}}if(f.t>.8){const dx=o.x-f.rx,dy=o.y-f.ry,D=Math.hypot(dx,dy);if(D>.15){f.rx+=dx/D*Math.min(D,dt*1.6);f.ry+=dy/D*Math.min(D,dt*1.6)}else if(f.t>1.8&&!threat&&f.slide<.15&&! [player,...cars24].some(b=>contact24(o,b))){delete o.fall;o.speed=0}}continue}
  for(const b of cyclists86){if(b===o)continue;const dx=b.x-o.x,dy=b.y-o.y,f=dx*e.c+dy*e.s,l=dy*e.c-dx*e.s;if(f>0&&f<6&&Math.abs(l)<.8)want=Math.min(want,Math.max(0,b.speed+(f-2.7)*1.4))}
- if(o.club){const oncoming=[player,...cars24].some(b=>{const dx=b.x-o.x,dy=b.y-o.y;return Math.abs(b.z-o.z)<1.65&&dx*e.c+dy*e.s>0&&Math.hypot(dx,dy)<35&&Math.cos(b.a-e.a)<-.5});const target=cyclePack88(o,e,oncoming,now);o.packOffset88+=(target-o.packOffset88)*Math.min(1,dt*1.8)}if(threat){o.avoid=1.5;want=Math.min(want,2.5)}else o.avoid=Math.max(0,o.avoid-dt);o.extra+=( (o.avoid?Math.min(1.6,e.w*.4):0)-o.extra)*Math.min(1,dt*3);o.speed+=clip24(want-o.speed,-dt*5,dt*1.8);const oldD=o.d,oldRoute=o.route.slice();o.d+=o.speed*dt;while(o.d>=o.route[0].L){if(o.route.length<2){const n=cycleNext86(o.route[0]);if(n)o.route.push(n);else{ o.dead=true;break}}o.d-=o.route[0].L;o.route.shift()}if(o.dead)continue;const [X,Y]=cyclePose86(o),dx=X-o.x,dy=Y-o.y,D=Math.hypot(dx,dy);if(D>.03){const a=Math.atan2(dy,dx);o.a+=wrap24(a-o.a)*Math.min(1,dt*7);const step=Math.min(D,dt*(o.speed+2));const oldX=o.x,oldY=o.y;o.x+=dx/D*step;o.y+=dy/D*step;for(const b of [player,...cars24]){const hit=contact24(o,b);if(hit){o.x=oldX;o.y=oldY;o.d=oldD;o.route=oldRoute;cycleImpact87(o,b,hit);o.speed=0;break}}}o.pedal82+=dt*o.speed*1.6;cycleHeight86(o);
+ if(o.club){const oncoming=[player,...cars24].some(b=>{const dx=b.x-o.x,dy=b.y-o.y;return Math.abs(b.z-o.z)<1.65&&dx*e.c+dy*e.s>0&&Math.hypot(dx,dy)<35&&Math.cos(b.a-e.a)<-.5});const target=cyclePack88(o,e,oncoming,now);o.packOffset88+=(target-o.packOffset88)*Math.min(1,dt*1.8)}if(threat){o.avoid=1.5;want=Math.min(want,2.5)}else o.avoid=Math.max(0,o.avoid-dt);o.extra+=( (o.avoid?Math.min(1.6,e.w*.4):0)-o.extra)*Math.min(1,dt*3);o.speed+=clip24(want-o.speed,-dt*5,dt*1.8);const oldD=o.d,oldRoute=o.route.slice();o.d+=o.speed*dt;while(o.d>=o.route[0].L){if(o.route.length<2){const n=cycleNext86(o.route[0]);if(n)o.route.push(n);else{ o.dead=true;break}}o.d-=o.route[0].L;o.route.shift()}if(o.dead)continue;const [X,Y]=cyclePose86(o),dx=X-o.x,dy=Y-o.y,D=Math.hypot(dx,dy);if(D>.03){const oldA=o.a,a=Math.atan2(dy,dx);o.a+=wrap24(a-o.a)*Math.min(1,dt*7);const step=Math.min(D,dt*(o.speed+2));const oldX=o.x,oldY=o.y;o.x+=dx/D*step;o.y+=dy/D*step;
+ if(!o.z&&obstacle24(o)){
+   o.x=oldX;o.y=oldY;o.a=oldA;o.d=oldD;o.route=oldRoute;o.speed=0
+   continue
+ }
+ for(const b of [player,...cars24]){const hit=contact24(o,b);if(hit){o.x=oldX;o.y=oldY;o.d=oldD;o.route=oldRoute;cycleImpact87(o,b,hit);o.speed=0;break}}}o.pedal82+=dt*o.speed*1.6;cycleHeight86(o);
  }
 }
 function cycleDraw86(upper,w,h,z){for(const o of cyclists86){if(!tunnelVisibleT(o)||!!(o.z>.1||o.z<0&&deck19?.tunnelT)!==upper||Math.abs(o.x-x)>w/(2*z)+5||Math.abs(o.y-y)>h/(2*z)+5)continue;g.save();g.translate(o.x,o.y);g.rotate(o.a);if(o.fall)g.scale(1,.55);bikeDraw82(g,o,!!o.fall);if(!o.fall&&(weather40.minutes<420||weather40.minutes>1200)){g.fillStyle='#fff9d0';g.beginPath();g.arc(o.L/2,0,.09,0,Math.PI*2);g.fill();g.fillStyle='#ff3030';g.beginPath();g.arc(-o.L/2,0,.09,0,Math.PI*2);g.fill()}g.restore();if(o.fall){const f=o.fall;pedDraw40({u:f.rx,v:f.ry,h:o.a,phase:f.t*9,look:f.look,state:f.t<.8?'idle':'walk'})}}}
 
-function cycleImpact87(o,b,h){const [u,v]=velocity25(b),rx=u-o.speed*Math.cos(o.a),ry=v-o.speed*Math.sin(o.a),impact=Math.max(0,-rx*h.i-ry*h.j);if(impact>2.1){const dirX=-h.i,dirY=-h.j;o.fall={t:0,rx:o.x,ry:o.y,look:parkLook69(),ux:dirX,uy:dirY,slide:Math.min(16,1.1+impact*.65),spin:(Math.random()-.5)*8};o.fall.look.shirt=o.m.paint[o.color];o.fall.look.umbrella=false;o.x+=dirX*(h.d+.06);o.y+=dirY*(h.d+.06);o.speed=0}else{const overlap=contact24(o,b);if(overlap){o.x-=overlap.i*(overlap.d+.04);o.y-=overlap.j*(overlap.d+.04)}o.speed=0}}
+function cycleImpact87(o,b,h){const [u,v]=velocity25(b),rx=u-o.speed*Math.cos(o.a),ry=v-o.speed*Math.sin(o.a),impact=Math.max(0,-rx*h.i-ry*h.j);if(impact>2.1){const dirX=-h.i,dirY=-h.j;o.fall={t:0,rx:o.x,ry:o.y,look:streetLife.riderLook(o),ux:dirX,uy:dirY,slide:Math.min(16,1.1+impact*.65),spin:(Math.random()-.5)*8};o.x+=dirX*(h.d+.06);o.y+=dirY*(h.d+.06);o.speed=0}else{const overlap=contact24(o,b);if(overlap){o.x-=overlap.i*(overlap.d+.04);o.y-=overlap.j*(overlap.d+.04)}o.speed=0}}
 
 // NPC water rescue: detached from traffic routing once submerged.
 const waterRescueM=[];

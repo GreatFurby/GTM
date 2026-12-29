@@ -43,13 +43,56 @@ function frontagePattern(kind) {
   return pattern
 }
 
+// Fine materials are generated once, in metres, so they stay fixed as the camera moves.
+const fineMaterials17=new Map()
+function fineMaterial17(kind){
+  if(fineMaterials17.has(kind))return fineMaterials17.get(kind)
+  const c=document.createElement('canvas'),S=512
+  c.width=c.height=S
+  const q=c.getContext('2d'),grass=kind==='grass'
+  let seed=341
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  if(kind==='street'||kind==='yard'){
+    // Keep broad wear patches, then add a much finer layer of stone and binder.
+    const source=makeAsphalt64(kind==='street',true)
+    q.drawImage(source,0,0)
+    const pixel=q.getImageData(0,0,S,S),a=pixel.data
+    for(let i=0;i<a.length;i+=4){
+      const fleck=(random()+random()-1)*20+(random()<.018?24:0)
+      for(let j=0;j<3;j++)a[i+j]+=fleck
+    }
+    q.putImageData(pixel,0,0)
+  }else if(grass){
+    q.lineCap='round'
+    for(let i=0;i<16500;i++){
+      const u=random()*S,v=random()*S,dx=random()*4-2,dy=1+random()*4
+      q.strokeStyle=['#294c1e49','#e5e88454','#d4c86136','#3e5a1b50'][i%4]
+      q.lineWidth=.6+random()*1.1
+      q.beginPath();q.moveTo(u,v);q.lineTo(u+dx,v-dy);q.stroke()
+    }
+  }else{
+    if(kind==='stripe'){
+      q.fillStyle='#eee8d2';q.fillRect(0,0,S,S)
+    }
+    for(let i=0;i<43000;i++){
+      q.fillStyle=i%2?'#38312738':'#fff7dd52'
+      q.fillRect(random()*S,random()*S,1.3,1.1)
+    }
+  }
+  const p=g.createPattern(c,'repeat')
+  p.setTransform(new DOMMatrix().scale(1/64))
+  fineMaterials17.set(kind,p)
+  return p
+}
+
 // Separate world-aligned patterns for streets and lighter industrial paving.
 let industrialAsphalt64, streetAsphalt;
 function asphalt64(street = false) {
+  if(closePaint17)return fineMaterial17(street?'street':'yard')
   if (street) return streetAsphalt ??= makeAsphalt64(true)
   return industrialAsphalt64 ??= makeAsphalt64(false)
 }
-function makeAsphalt64(street) {
+function makeAsphalt64(street,bitmap=false) {
     const c = document.createElement('canvas'), S = 512;
     c.width = c.height = S;
     const q = c.getContext('2d');
@@ -78,6 +121,7 @@ function makeAsphalt64(street) {
         q.fillStyle=grad; q.fillRect(u+dx-r,v+dy-r,r*2,r*2);
       }
     }
+    if(bitmap)return c
     const pattern = g.createPattern(c,'repeat');
     pattern.setTransform(new DOMMatrix().scale(street ? .085 : .055));
     return pattern
@@ -96,10 +140,15 @@ function ground17(fields, w, h, z) {
     ry = h / (2 * z) + 10
   g.fillStyle = paint(8, 0);
   g.fillRect(x - rx, y - ry, rx * 2, ry * 2)
+  if(closePaint17){
+    g.fillStyle=fineMaterial17('grass')
+    g.fillRect(x-rx,y-ry,rx*2,ry*2)
+  }
   for (const f of fields) {
     if (f.l > x + rx || f.r < x - rx || f.t > y + ry || f.b < y - ry) continue
     if (f.id >= 9) {
       poly(f.p, paint(f.id, f.angle));
+      if(closePaint17)poly(f.p,fineMaterial17("grass"))
       continue
     }
     if (f.color === '#8a877d') {
@@ -108,6 +157,7 @@ function ground17(fields, w, h, z) {
     }
     if (f.color === '#928c76') {
       poly(f.p, paint(8, 0));
+      if(closePaint17)poly(f.p,fineMaterial17("grass"))
       continue
     }
     if (f.color === "#537f91") continue;
@@ -120,6 +170,7 @@ function ground17(fields, w, h, z) {
       continue
     }
     poly(f.p, paint(f.id, f.angle))
+    if(closePaint17)poly(f.p,fineMaterial17('grass'))
     g.save();
     g.clip()
     if (f.id < 6) {

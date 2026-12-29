@@ -118,7 +118,7 @@ const airside=(()=>{
         g.restore()
       }
     }
-    for(const o of aviation.traffic)if((o.parked||o.phase==='service')&&Math.hypot(o.x-x,o.y-y)<r+49)ramp(o,t)
+    for(const o of aviation.traffic)if(!o.claimed&&(o.parked||o.phase==='service')&&Math.hypot(o.x-x,o.y-y)<r+49)ramp(o,t)
   }
   function towers(){
     for(const f of fields)if(f.tower&&Math.hypot(x-f.tower[0],y-f.tower[1])<190)tower(...f.tower,aviation.time)

@@ -22,7 +22,7 @@ function beachStep40(dt,now,fs){
  if(bench || sink)return;
  beachDt40=dt; beachNow40=now;
  beachMovers40=[];
- if(!air20 && !sink) beachMovers40.push({c:player,cvx:vx,cvy:vy});
+ if(!onFoot && !air20 && !sink) beachMovers40.push({c:player,cvx:vx,cvy:vy});
  for(const c of cars24) {
   if(Math.abs(c.x-x)>180 || Math.abs(c.y-y)>180)continue;
   const [cvx,cvy]=velocity25(c); beachMovers40.push({c,cvx,cvy});
@@ -33,7 +33,7 @@ function beachStep40(dt,now,fs){
   if(rnd(seed+5)>.39)return;
   let q=beachUmbrellas40.get(key);
   const U=q?q.u:u, V=q?q.v:v;
-  if(speed>.8 && Math.hypot(x-U,y-V)<player.L*.55+1.1){
+  if(!onFoot && speed>.8 && Math.hypot(x-U,y-V)<player.L*.55+1.1){
    if(!q){q={u,v,dx:0,dy:0};beachUmbrellas40.set(key,q)}
    q.dx+=vx*.25;q.dy+=vy*.25;
   }

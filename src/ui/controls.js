@@ -1,4 +1,4 @@
-let axis = 0,
+let footAxisY=0,axis = 0,
   owner = null,
   origin = 0,
   insetX, insetY, insetBottom
@@ -18,7 +18,7 @@ function layout() {
 function release(id) {
   if (owner === id) {
     owner = null;
-    axis = 0;
+    footAxisY=axis = 0;
     stick.hidden = true;
     $('hint').hidden = false
   }
@@ -32,13 +32,15 @@ function clearInputs() {
   release(owner);
   for (const id of presses.keys()) release(id)
 }
+let stickStartY=0
 zone.onpointerdown = e => {
+  stickStartY=e.clientY
   if (owner !== null) return
   owner = e.pointerId;
   zone.setPointerCapture(owner);
   origin = e.clientX
   stick.style.left = origin + 'px';
-  stick.style.top = Math.max(32, e.clientY - 45) + 'px'
+  stick.style.top = Math.max(32, e.clientY - (onFoot?0:45)) + 'px'
   stick.firstElementChild.style.transform = 'none';
   stick.hidden = false;
   $('hint').hidden = true
@@ -46,6 +48,12 @@ zone.onpointerdown = e => {
 zone.onpointermove = e => {
   if (owner !== e.pointerId) return
   const dx = e.clientX - origin
+  if(onFoot){
+    const dy=e.clientY-stickStartY,d=Math.hypot(dx,dy)
+    axis=d>5?dx/d:0;footAxisY=d>5?-dy/d:0
+    stick.firstElementChild.style.transform=`translate(${axis*36}px,${-footAxisY*36}px)`
+    return
+  }
   axis = Math.sign(dx) * Math.min(1, Math.max(0, Math.abs(dx) - 4) * touch56.sensitivity() / Math.min(70, innerWidth * .14))
   stick.firstElementChild.style.transform = 'translateX(' + axis * 48 + 'px)'
 }

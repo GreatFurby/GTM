@@ -94,3 +94,14 @@ body.flying :is(#railEntry,#testingBtn53,#rBtn,#drift){display:none}
 #flightHUD button.active,#flightHUD #landAssist{background:#93e5c7;color:#102334}
 #flightHUD #landAssist{max-width:145px}
 @media(max-height:430px){#flightHUD{top:var(--t);left:calc(var(--l) + 98px);padding:5px}#flightHUD small{display:inline;margin-left:6px}}
+
+#interact15,#footNote{position:fixed;z-index:3;left:var(--l);bottom:calc(var(--b) + 10px);background:#102637ee;color:#d4ffff;border:1px solid #65d8c6;box-shadow:0 2px 6px #0005;font-size:13px;border-radius:14px;padding:12px 15px}
+#interact15[data-action=Hijack]{color:#ffdc94;border-color:#ffb561;background:#482d1aec}
+#footNote{bottom:auto;top:calc(var(--t) + 94px);pointer-events:none;max-width:45vw}
+.touch #interact15{bottom:calc(var(--b) + var(--p) + 15px);min-height:48px}
+.touch.walking15 #interact15{left:auto;right:var(--r);bottom:var(--b);min-width:94px;min-height:60px;font-size:16px}
+.walking15 :is(#pedals,#steerPad56,#railEntry,#planesBtn,#rBtn,#resetBtn,#tools,#cityTeleportBtn102),.boarded :is(#leaveFlight,#planesBtn){display:none!important}
+.touch.walking15 #zone{display:block;right:28%}
+.walking15 #hint{height:56px;color:#c5e1ec}
+.walking15 #stick{width:88px;height:88px}
+@media(max-height:400px){.touch:not(.walking15) #interact15{bottom:calc(var(--b) + var(--p) + 5px);min-height:39px;padding:8px}}

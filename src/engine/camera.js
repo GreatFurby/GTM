@@ -34,12 +34,13 @@ function updateCamera(dt, w, h, z) {
   }
 
   // Aim a little ahead of the car along its velocity, then glide towards that point.
-  cam.x = springCam(cam.x, x + vx * cam.lookAhead, 'sx', cam.posLag, dt)
-  cam.y = springCam(cam.y, y + vy * cam.lookAhead, 'sy', cam.posLag, dt)
+  const lead=onFoot ? .32 : cam.lookAhead
+  cam.x = springCam(cam.x, x + vx * lead, 'sx', cam.posLag, dt)
+  cam.y = springCam(cam.y, y + vy * lead, 'sy', cam.posLag, dt)
 
   // Turn towards the car's heading the short way round, so crossing +-180 degrees never spins the view.
   const turn = Math.atan2(Math.sin(a - cam.a), Math.cos(a - cam.a))
-  cam.a = springCam(cam.a, cam.a + turn, 'sa', cam.turnLag, dt)
+  cam.a = springCam(cam.a, cam.a + turn, 'sa', onFoot ? .22 : cam.turnLag, dt)
 
   // Safety net: however hard the car brakes or crashes, it must stay comfortably on screen.
   const limit = cam.maxOffset * Math.min(w, h) / (2 * z)

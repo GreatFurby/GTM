@@ -60,13 +60,27 @@ const flight=(()=>{
     const span=Math.max(pilot.heli?29:34,airArt.models[pilot.kind][0]*2.4)+pilot.alt*(pilot.heli ? .76:1.1)+Math.abs(pilot.speed)*.35
     return clip24(Math.min(innerHeight,innerWidth)/span,3.8,13)
   }
+  function board(kind,road,saved){
+    const heli=kind==='rescue'
+    deck19=bankT=under19=null
+    player=make24(fleet[1],0,x,y,a)
+    const weight=clip24((airArt.models[kind][0]-8)/40,0,1)
+    pilot=saved||{kind,heli,x,y,a,road,alt:0,speed:0,max:craft[kind][1],lift:craft[kind][2],accel:craft[kind][3],ceiling:heli?100:3000,turn:0,bank:0,pitch:0,weight}
+    hud.hidden=false;document.body.classList.add('flying')
+    $('brake').textContent='BRAKE'
+    updateHUD()
+  }
+  function disembark(){
+    pilot=null;hud.hidden=true;document.body.classList.remove('flying','boarded')
+    $('brake').innerHTML='BRAKE<br>REV'
+  }
   async function change(kind,f){
     if(busy)return
     const msg=garage.open?$('msg24'):$('flyError')
     if(railTraffic.driver||bench||race52.running||race52.locked||race52.results||air20||sink||player.fall82){
       msg.textContent='Finish the event or return to solid ground first.';return
     }
-    const road=pilot?.road||{x,y,a,player,deck19,bankT,under19}
+    const road=onFoot?.road||pilot?.road||{x,y,a,player,deck19,bankT,under19}
     const r=f?.runways[0],heli=kind==='rescue'
     const [u,v]=!kind?[road.x,road.y]:!f?[x,y]:r.at(Math.min(65,r.L*.09))
     busy=true;clearInputs();unlockSound()
@@ -77,10 +91,8 @@ const flight=(()=>{
       restartTerrain();vx=vy=0
       if(kind){
         x=u;y=v;a=r?.a??a
-        deck19=bankT=under19=null
-        player=make24(fleet[1],0,x,y,a)
-        const weight=clip24((airArt.models[kind][0]-8)/40,0,1)
-        pilot={kind,heli,x,y,a,road,alt:0,speed:0,max:craft[kind][1],lift:craft[kind][2],accel:craft[kind][3],ceiling:heli?100:3000,turn:0,bank:0,pitch:0,weight}
+        if(onFoot){streetLife.leaveFoot();document.body.classList.add('boarded')}
+        board(kind,road)
         // A street launch can start with the rotor spanning neighbouring roofs.
         if(heli&&!f)pilot.launchHeight=strike(pilot,x,y)
         updateHUD()
@@ -315,5 +327,5 @@ const flight=(()=>{
     }
     g.restore()
   }
-  return {step,assist,mini,zoom:cameraScale,here:()=>change('rescue'),preview:airArt.preview}
+  return {board,disembark,step,assist,mini,zoom:cameraScale,here:()=>change('rescue'),preview:airArt.preview}
 })()

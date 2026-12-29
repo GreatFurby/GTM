@@ -96,8 +96,8 @@ const spider=(()=>{
     if(!feet.length)deploy()
     time+=dt
     cool=Math.max(0,cool-dt)
-    if(keys.f&&!keyDown&&!cool&&!charge&&time>2)charge=1.5
-    keyDown=!!keys.f
+    if(keys.g&&!keyDown&&!cool&&!charge&&time>2)charge=1.5
+    keyDown=!!keys.g
     const firing=charge>0
     if(firing){cool=30;charge=Math.max(0,charge-dt)}
     if(firing&&!charge)wave=time
@@ -162,7 +162,7 @@ const spider=(()=>{
       const headline=time<2?'MK I  /  DEPLOYING':charge?'REACTOR CHARGING':anchor?'FEET ANCHORED':level+'  /  '+town
       alert.textContent=headline+'\n'+ruins.size+' ruins  ·  '+crushed+' cars  ·  €'+((ruins.size*estimatedBuildingCost+crushed*24000)/1e6).toFixed(2)+'M est.'
     }
-    const text=charge?'CHARGING':cool?'SLAM · '+Math.ceil(cool)+'s':'GROUND SLAM · F'
+    const text=charge?'CHARGING':cool?'SLAM · '+Math.ceil(cool)+'s':'GROUND SLAM · G'
     if(slam.textContent!==text)slam.textContent=text
     slam.disabled=!!cool||time<2
   }
@@ -445,5 +445,8 @@ const spider=(()=>{
     q.setTransform(.92,0,0,.92,300,120)
     machine(q,stance().map(f=>({...f,U:f.u,V:f.v,h:0})),o.m.paint[o.color],0,0,false)
   }
-  return {reset,step,town,ground,draw,lights,mini,preview,status,threat,blocked,destroyed,hidden}
+  function parked(o){
+    machine(g,stance().map(f=>({...f,U:f.u,V:f.v,h:0})),o.m.paint[o.color],0,0,false)
+  }
+  return {parked,reset,step,town,ground,draw,lights,mini,preview,status,threat,blocked,destroyed,hidden}
 })()

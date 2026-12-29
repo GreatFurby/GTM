@@ -41,7 +41,7 @@ const driveSave=(()=>{
   function write(){
     if(!ready||bench||inspector40.active||railCab.loading||race52.running||race52.locked||
        race52.results||sink||air20||player.fall82||!stream99.has(x,y))return
-    const road=pilot?.road||railCab.parked||{x,y,a,player,deck19}
+    const road=onFoot?.road||pilot?.road||railCab.parked||{x,y,a,player,deck19}
     const car=road.player
     if(![road.x,road.y,road.a].every(Number.isFinite))return
     let deckHeight=road.deckHeight??null

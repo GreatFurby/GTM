@@ -126,7 +126,7 @@ function fences(f, rx, ry, pass = 1) {
     // Test cached field and garden boundaries too, including their damage pass.
     if(stream99.nearTrack(u,v)||stream99.nearTrack(u+dx*.5,v+dy*.5)||stream99.nearTrack(u+dx,v+dy))continue
     if(airports.onSurface(u+dx*.5,v+dy*.5,true))continue
-    if (pass === 1 && !bench && !splinters.has(q) && !sink && vx * vx + vy * vy > .1 && Math.abs(x - u) < 9 && Math.abs(y -
+    if (pass === 1 && !onFoot && !bench && !splinters.has(q) && !sink && vx * vx + vy * vy > .1 && Math.abs(x - u) < 9 && Math.abs(y -
         v) < 9) {
       for (let i = 0; i <= 4; i++) {
         const X = u + dx * i / 4 - x,

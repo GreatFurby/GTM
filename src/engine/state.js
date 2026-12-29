@@ -4,6 +4,7 @@ document.body.classList.toggle('touch', mobile)
 
 
 function driveZoom(mps) {
+  if(onFoot)return Math.min(mobile?43:68,Math.max(32,Math.min(innerWidth,innerHeight)/10))
   if(typeof player!=='undefined'&&player?.m.spider)return Math.max(1.05,Math.min(innerWidth,innerHeight)/310)
   if(typeof player!=="undefined"&&player?.m?.horse){const t=Math.min(1,Math.abs(mps)/(player.m.max/3.6));return (player.m.carriage?(mobile?10:19):(mobile?15:27))*(1-.25*t)}
   if (typeof player !== "undefined" && player?.m?.bike) {
@@ -57,7 +58,7 @@ const cam = {
 }
 
 let refreshRender653 = true;
-let pilot=null
+let pilot=null,onFoot=null
 function reset() {
   if(typeof player!=='undefined')delete player.fall82;
   refreshRender653 = true;

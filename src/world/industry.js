@@ -21,6 +21,7 @@ function solidHit66(o){
  const yardHit=farmyards.hit(o)
  if(yardHit)return yardHit
  for(const q of solids66.get((o.x>>6)*512+(o.y>>6))||[]){
+   if(q.claimed)continue
    const h=overlap24(o,q)
    if(h)return [-h.i,-h.j]
  }
@@ -62,7 +63,7 @@ function yardCell65(i,j){
  return cell
 }
 function paintFreight66(r,base){
- if(r.kind==='stack'||r.kind==='park'||base&&r.kind!=='dock')return
+ if(r.solid?.claimed||r.kind==='stack'||r.kind==='park'||base&&r.kind!=='dock')return
  g.save();g.translate(r.x,r.y);g.rotate(r.a)
  if(base){
    g.strokeStyle='#ffcb48e0';g.lineWidth=.15;g.strokeRect(-5.65,-2.62,11.3,5.24)

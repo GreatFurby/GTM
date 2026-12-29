@@ -102,7 +102,7 @@ const farmyards=(()=>{
         const q={kind,x:u,y:v,a:f.a,radius:r}
         if(kind==='tractor'){
           const m=fleet.find(m=>m.name===['Vintage tractor','Utility tractor','Heavy tractor'][Math.floor(rnd(f.id)*3)])
-          q.vehicle=Object.assign(make24(m,0,u,v,f.a),{parked74:true,ux:0,uy:0})
+          q.vehicle=Object.assign(make24(m,0,u,v,f.a),{parked74:true,ux:0,uy:0,parkingKey:'farm:'+f.id+':'+u+','+v})
         }
         items.push(q);return q
       }
@@ -186,10 +186,10 @@ const farmyards=(()=>{
       cars.push({x:p.x,y:p.y,c,s,speed:moving?dist/dt:0,travel:moving?dist:0,
         l:(p.L*along+p.B*side)/2+.95,w:(p.B*along+p.L*side)/2+.95})
     }
-    if(!pilot&&!railTraffic.driver&&!player.m.spider)for(const p of parts24(player))add(p)
+    if(!onFoot&&!pilot&&!railTraffic.driver&&!player.m.spider)for(const p of parts24(player))add(p)
     for(const car of cars24)for(const p of parts24(car))add(p)
     for(const p of railTraffic.nearby)add(p)
-    for(const p of [...parked,...moved74])if(Math.hypot(p.x-x,p.y-y)<170)add(p)
+    for(const p of [...parked,...moved74])if(!claimedBays.has(p.parkingKey)&&Math.hypot(p.x-x,p.y-y)<170)add(p)
     for(const {f,hens} of sites)for(const o of hens){
       if(Math.abs(o.x-x)>125||Math.abs(o.y-y)>125)continue
       let threat,best=Infinity

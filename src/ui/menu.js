@@ -5,7 +5,13 @@ onkeydown = e => {
   if (garage.open||menu.open||race52.paused) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return
   unlockSound()
+  if((e.key==='Enter'||key(e)==='f')&&!document.querySelector('dialog[open]')){
+    e.preventDefault()
+    if(!e.repeat)streetLife.interact()
+    return
+  }
   keys[key(e)] = true
+  if(onFoot)return
   if(pilot){
     if(!e.repeat&&key(e)==='l')flight.assist()
   }else if (railTraffic.driver){

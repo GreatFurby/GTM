@@ -135,7 +135,7 @@ const aviation=(()=>{
   const traffic=flights.concat(helicopters,fixed)
   for(const o of flights)position(o)
   function groundContacts(){
-    if(pilot||railTraffic.driver||air20||deck19||sink)return
+    if(onFoot||pilot||railTraffic.driver||air20||deck19||sink)return
     function collide(u,v,a,L,B,speed=0){
       const body={x:u,y:v,a,L,B,z:0,m:{mass:L*1500},speed}
       const hit=contact24(player,body)
@@ -143,7 +143,7 @@ const aviation=(()=>{
     }
     // Cars can pass under the wings. Only the fuselage blocks the road.
     for(const o of traffic){
-      if(o.alt>.5||Math.abs(x-o.x)>35||Math.abs(y-o.y)>35)continue
+      if(o.claimed||o.alt>.5||Math.abs(x-o.x)>35||Math.abs(y-o.y)>35)continue
       const [L,B]=airArt.models[o.kind]
       collide(o.x,o.y,o.a,L*.92,Math.max(1.45,B*.115),o.speed)
     }
@@ -159,6 +159,7 @@ const aviation=(()=>{
   }
   function render(pass,w,h,z){
     for(const o of traffic){
+      if(o.claimed)continue
       const shadow=pass===0,d=shadow?250:48
       if(Math.abs(o.x-x)>w/(2*z)+d||Math.abs(o.y-y)>h/(2*z)+d)continue
       if(!shadow&&((o.alt>2)!==(pass===2)||o.alt>=165))continue

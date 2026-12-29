@@ -28,7 +28,7 @@ function preview24() {
     ' m/s² &nbsp; · &nbsp; Brakes ' + m.brake + ' m/s²<br>Turn radius ' + m.radius + ' m &nbsp; · &nbsp; Off-road ' + Math
     .round(m.dirt * 100) + '%'
   $('msg24').textContent = ''
-  if(m.spider)$('stats24').innerHTML='<b>Spidermech · '+m.max+' km/h</b> · 120 m tall · 240 m stance<br>Turn in place · Space to anchor · F to slam<br>Leaving the mech restores the neighbourhood.'
+  if(m.spider)$('stats24').innerHTML='<b>Spidermech · '+m.max+' km/h</b> · 120 m tall · 240 m stance<br>Turn in place · Space to anchor · G to slam<br>Leaving the mech restores the neighbourhood.'
   paint24.replaceChildren()
   if (m.club) return
   m.paint.forEach((v, i) => {
@@ -87,6 +87,8 @@ $('drive24').onclick = () => {
     return
   }
   const switching = player.m.spider || o.m.spider
+  if(onFoot)streetLife.leaveFoot()
+  else streetLife.releaseSource(player)
   player = o;
   if(switching){
     spider.reset()

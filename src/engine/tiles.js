@@ -81,6 +81,16 @@ function dirty17(u, v, kind) {
     }
 }
 
+function releaseCell17(tile){
+  for(const canvas of [tile.base,tile.roads,tile.canvas])if(canvas)canvas.width=1
+}
+function trimAtlas17(cache){
+  while(cache.size>cap17){
+    const oldest=cache.keys().next().value
+    releaseCell17(cache.get(oldest))
+    cache.delete(oldest)
+  }
+}
 function tile17(cache, key) {
   let tile = cache.get(key)
   if (tile) cache.delete(key)
@@ -167,6 +177,73 @@ function hit17(fields) {
     if (f.l < x + 10 && f.r > x - 10 && f.t < y + 10 && f.b > y - 10) fences(f, 10, 10, 1)
 }
 
+function baseCell17(i,j){
+  const fs = nearFields(60)
+  ground17(fs, 100, 100, 1)
+  for (const lot of localObjects(i, j).plans) plot16(g, lot)
+  window.drawWest?.(true);paintSurfaces40();window.drawWest?.()
+  airports.ground()
+}
+function edgeCell17(){
+  local17(57, 57, o => fences(o, 57, 57, 0))
+  for (const f of nearFields(58))
+    if (f.l < x + 58 && f.r > x - 58 && f.t < y + 58 && f.b > y - 58) fences(f, 58, 58, 0)
+}
+function roadCell17(tile,i,j,d){
+  const rs = nearRoads(85).filter(q => !q.fixed && q.l17 < x + 85 && q.r17 > x - 85 && q.t17 < y + 85 && q.b17 > y -
+    85)
+  const overlaysR=stream99.railOverR(78).some(f=>f.l<x+65&&f.r>x-65&&f.u<y+65&&f.b>y-65)||nearPaving40(75).some(f=>f.bridgeR&&f.box[0]<x+55&&f.box[2]>x-55&&f.box[1]<y+55&&f.box[3]>y-55)
+  if (rs.length||overlaysR) {
+    if(tile)tile.roads = raster17(tile.roads, i, j, d);
+    if(rs.length)roads17(rs, 100, 100, 1)
+    topPathsR()
+    if(overlaysR)stream99.overTracksR()
+  } else if(tile)tile.roads = null
+}
+
+// Use the road atlas through normal driving zoom. For closer views rasterise
+// just the neighbourhood in stable zoom bands, independent of vehicle changes.
+let close17=null, closePaint17=false, revision17=0
+function closeGround17(z){
+  const minZoom=mobile?12:21
+  if(z<minZoom||bench){
+    if(close17){close17.base.width=close17.roads.width=1;close17=null}
+    return null
+  }
+  const band=z>=2*minZoom?2*minZoom:minZoom
+  const diameter=Math.ceil((Math.hypot(innerWidth,innerHeight)+64)/band)+10
+  const d=Math.max(1,Math.min(Math.ceil(band*1.55),Math.floor((mobile?1280:2200)/diameter)))
+  const size=diameter*d,half=diameter/2
+  const revision=revision17
+  if(close17&&close17.d===d&&close17.size===size&&close17.revision===revision&&
+    Math.abs(x-close17.cx)<4&&Math.abs(y-close17.cy)<4)return close17
+  const cx=Math.round(x),cy=Math.round(y),u=cx-half,v=cy-half
+  const base=close17?.base||document.createElement('canvas')
+  const roads=close17?.roads||document.createElement('canvas')
+  const X=x,Y=y,main=g
+  function layer(canvas,paintCell){
+    if(canvas.width!==size||canvas.height!==size)canvas.width=canvas.height=size
+    g=canvas.getContext('2d')
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,size,size)
+    g.setTransform(d,0,0,d,-u*d,-v*d)
+    g.lineJoin=g.lineCap='round'
+    // Keep parent cell coordinates for paths, rail crossings and lot lookup.
+    for(let i=Math.floor(u/100);i*100<u+diameter;i++)
+      for(let j=Math.floor(v/100);j*100<v+diameter;j++){
+        x=i*100+50;y=j*100+50
+        g.save();g.beginPath();g.rect(x-50,y-50,100,100);g.clip()
+        paintCell(i,j)
+        g.restore()
+      }
+  }
+  closePaint17=true
+  try{
+    layer(base,(i,j)=>{baseCell17(i,j);edgeCell17()})
+    layer(roads,()=>roadCell17())
+  }finally{g=main;x=X;y=Y;closePaint17=false}
+  return close17={base,roads,cx,cy,u,v,diameter,d,size,revision}
+}
+
 function render17(fields, w, h, z) {
   const rx = w / (2 * z) + 1,
     ry = h / (2 * z) + 1
@@ -178,10 +255,19 @@ function render17(fields, w, h, z) {
     r = Math.floor((x + rx) / 100),
     t = Math.floor((y - ry) / 100),
     b = Math.floor((y + ry) / 100)
-  cap17 = Math.max(12, (r - l + 2) * (b - t + 2))
-  const d = player.m.spider || innerWidth * innerHeight > 5000000 ? 2 : railTraffic.driver || innerWidth * innerHeight > 2400000 ? 3 : 4
-  if (detail17 !== d) {
-    detail17 = d;
+  // Keep the density fixed while accelerating. Limit backing memory using
+  // the largest rotated road view, not the current heading or frame speed.
+  const span=Math.hypot(innerWidth,innerHeight)
+  const roadView=!bench&&z>=5
+  const cells=Math.ceil((span+64)/(mobile?630:1090))+1
+  const roadDensity=Math.min(mobile?9:16,Math.max(7,Math.floor(Math.sqrt((mobile?850:2000)/(cells*cells+2)))))
+  // Bound memory during the opening zoom and very wide aerial views.
+  const wide=span>1500&&z<9
+  const d=roadView?(wide?Math.min(8,roadDensity):roadDensity):z<3?2:4
+  cap17=Math.max(6,(r-l+1)*(b-t+1)+2)
+  if(detail17!==d){
+    detail17=d
+    for(const tile of atlas.values())releaseCell17(tile)
     atlas.clear()
   }
 
@@ -193,32 +279,19 @@ function render17(fields, w, h, z) {
     y = j * 100 + 50
     const U = i * 100,
       V = j * 100
+    if(tile.dirty||edge.dirty)revision17++
     if (tile.dirty) {
       tile.base = raster17(tile.base, i, j, d)
-      const fs = nearFields(60)
-      ground17(fs, 100, 100, 1)
-      for (const lot of localObjects(i, j).plans) plot16(g, lot)
-      window.drawWest?.(true);paintSurfaces40();window.drawWest?.()
-      airports.ground()
+      baseCell17(i,j)
       if (!tile.roads || tile.newRoads) {
-        const rs = nearRoads(85).filter(q => !q.fixed && q.l17 < x + 85 && q.r17 > x - 85 && q.t17 < y + 85 && q.b17 > y -
-          85)
-        const overlaysR=stream99.railOverR(78).some(f=>f.l<x+65&&f.r>x-65&&f.u<y+65&&f.b>y-65)||nearPaving40(75).some(f=>f.bridgeR&&f.box[0]<x+55&&f.box[2]>x-55&&f.box[1]<y+55&&f.box[3]>y-55)
-        if (rs.length||overlaysR) {
-          tile.roads = raster17(tile.roads, i, j, d);
-          if(rs.length)roads17(rs, 100, 100, 1)
-          topPathsR()
-          if(overlaysR)stream99.overTracksR()
-        } else tile.roads = null
+        roadCell17(tile,i,j,d)
         tile.newRoads = false
       }
       tile.dirty = false
     }
     if (edge.dirty) {
       edge.canvas = raster17(edge.canvas, i, j, 3)
-      local17(57, 57, o => fences(o, 57, 57, 0))
-      for (const f of nearFields(58))
-        if (f.l < x + 58 && f.r > x - 58 && f.t < y + 58 && f.b > y - 58) fences(f, 58, 58, 0)
+      edgeCell17()
       edge.dirty = false
     }
     if (visible) list.push({
@@ -228,6 +301,7 @@ function render17(fields, w, h, z) {
       edge
     })
   }
+  closePaint17=roadView
   for (let i = l; i <= r; i++)
     for (let j = t; j <= b; j++) loadTile(i, j, true)
   // Spread work on upcoming rows and columns over multiple frames.
@@ -245,7 +319,11 @@ function render17(fields, w, h, z) {
   x = X;
   y = Y;
   g = main
-  for (const {
+  closePaint17=false
+  trimAtlas17(atlas);trimAtlas17(boundaries)
+  const close=closeGround17(z)
+  if(close)g.drawImage(close.base,close.u,close.v,close.diameter,close.diameter)
+  else for (const {
       i,
       j,
       tile,
@@ -272,7 +350,8 @@ function render17(fields, w, h, z) {
   })
   water17(fields, rx + 10, ry + 10)
   foliage29(rx, ry, true)
-  for (const {
+  if(close)g.drawImage(close.roads,close.u,close.v,close.diameter,close.diameter)
+  else for (const {
       i,
       j,
       tile
@@ -353,6 +432,7 @@ function roads17(roads, w, h, z) {
     g.stroke()
     g.strokeStyle = frontagePattern('grass')
     g.stroke()
+    if(closePaint17){g.strokeStyle=fineMaterial17('grass');g.stroke()}
     g.strokeStyle = '#c2b588';
     g.lineWidth = r.w + 1.12;
     g.stroke()
@@ -369,7 +449,9 @@ function roads17(roads, w, h, z) {
             V = y0 + m * d,
             X = x1 + n * d,
             Y = y1 + m * d
-          line(U, V, X, Y, '#827c71', W + .14);
+          // Draw just the outer lip. A wide outline leaves a dark semicircle
+          // across the pavement at every sampling point.
+          line(U+n*W/2,V+m*W/2,X+n*W/2,Y+m*W/2,'#827c71',.14)
           line(U, V, X, Y, '#c6bfb1', W)
           // Anchor joints to the whole road segment, including across tile edges.
           g.save()
@@ -377,8 +459,14 @@ function roads17(roads, w, h, z) {
           const along = (x0 - u) * m - (y0 - v) * n
           line(along, 0, along + (x1 - x0) * m - (y1 - y0) * n, 0, frontagePattern('slab'), W)
           g.restore()
+          if(closePaint17)line(U,V,X,Y,fineMaterial17('stone'),W)
           const h = r.w / 2
           line(x0 + n * h, y0 + m * h, x1 + n * h, y1 + m * h, '#eee5cf', .52)
+          if(closePaint17){
+            line(x0+n*h,y0+m*h,x1+n*h,y1+m*h,fineMaterial17('stone'),.52)
+            const rim=h+.235
+            line(x0+n*rim,y0+m*rim,x1+n*rim,y1+m*rim,'#70655599',.034)
+          }
         }
       }
     }
@@ -397,6 +485,7 @@ function roads17(roads, w, h, z) {
 }
 
 function releaseRaster653(){
+ close17=null;fineMaterials17.clear()
  for(const cache of [atlas,boundaries]){for(const t of cache.values())for(const c of [t.base,t.roads,t.canvas])if(c){c.width=1;c.height=1;}cache.clear();}
  districts.clear();industryCells65.clear();miniCache=null;
  for(const c of sprites24.values()){c.width=1;c.height=1;}sprites24.clear();

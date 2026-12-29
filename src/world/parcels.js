@@ -288,6 +288,7 @@ function plot16(q, h) {
   if (!hard) {
     for (let m = -W; m < W; m += 3.8) rect('#ffffff0e', m, -R, 1.9, F + R)
     rect(frontagePattern('grass'), -W, -R, W * 2, F + R)
+    if(closePaint17)rect(fineMaterial17('grass'),-W,-R,W*2,F+R)
   }
   if (flat || hard) {
     if (flat) rect(concrete652(), -W, front - 2, 2 * W, 10)

@@ -538,7 +538,7 @@ function drawVehicleLights40(w, h, z, shake20, now) {
       ry = h / (2 * z) + 28 + cam.off
     g.save()
     g.globalCompositeOperation = 'lighter'
-    drawCarLights40(player, true, 1)
+    if(!onFoot)drawCarLights40(player, true, 1)
     for (const o of cars24) {
       if (Math.abs(o.x - cam.x) > rx || Math.abs(o.y - cam.y) > ry) continue
       const d = Math.hypot(o.x - cam.x, o.y - cam.y)
@@ -575,7 +575,7 @@ function drawSpray40(w, h, z, shake20, now) {
           g.drawImage(spraySprite40, px - size / 2, py - size / 2, size, size)
         }
     }
-    if (weatherOnRoad40 && !air20) puffs(player, vx, vy, 1)
+    if (weatherOnRoad40 && !onFoot && !air20) puffs(player, vx, vy, 1)
     for (const o of cars24) {
       if (Math.abs(o.x - cam.x) > rx + 6 || Math.abs(o.y - cam.y) > ry + 6) continue
       const v = velocity25(o)

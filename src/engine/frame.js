@@ -58,14 +58,15 @@ function frame(now) {
   const m24 = player.m,
     sand30Grip = on || m24.monster ? 1 : sandGrip30(fields),
     traction24 = on ? 1 : m24.dirt * sand30Grip
-  if(!pilot&&!mech&&!cab)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
+  if(!onFoot&&!pilot&&!mech&&!cab)a=steer57(player,a,steer,speed,forward,traction24,dt,!air20&&!sink,!bench)
   const throttle = touch56.update(race52.running && !sink && !bench) || held("gas") || keys.ArrowUp || (pilot?keys.z:keys.w),
     down = held("brake") || keys.ArrowDown || keys.s
   if((player.m.bike&&throttle||player.m.horse&&speed>.15)&&!player.fall82)player.pedal82=(player.pedal82||0)+dt*(3+speed*.7);
-  if(!pilot&&!cab)gearbox25(player, speed, dt, throttle || down, forward < -.5)
+  if(!onFoot&&!pilot&&!cab)gearbox25(player, speed, dt, throttle || down, forward < -.5)
   audio?.update(speed, on, throttle && forward >= 0 || down && forward < 0, down && forward > 0 || throttle && forward < 0,
     drift, Math.abs(-vx * Math.sin(a) + vy * Math.cos(a)))
-  if(pilot)flight.step(dt,steer,throttle,down||drift)
+  if(onFoot)streetLife.move(dt)
+  else if(pilot)flight.step(dt,steer,throttle,down||drift)
   else if(mech){
     // Keep walking at real speed on slower displays without making the
     // regular vehicle physics take oversized collision steps.
@@ -87,7 +88,7 @@ function frame(now) {
     const gap = (pilot?flight.zoom():cab?railCab.zoom():driveZoom(speed)) - zoom
     zoom += gap * (1 - Math.exp(-dt * (1.5 + Math.min(1.5, Math.abs(gap) * .5))))
   }
-  if(mech)zoom=driveZoom(speed)
+  if(mech&&!streetLife.transition)zoom=driveZoom(speed)
   z = zoom / (1 + Math.max(0,altitude20()) * .024);
   sync24();
   if (!bench) {
@@ -104,16 +105,18 @@ function frame(now) {
     farmyards.step(dt,now)
     }
     aviation.step(dt)
+    streetLife.step(dt,now)
     if(!high){
     pedestriansStep40(dt, now, w, h, z);
     beachStep40(dt, now, fields);
     parkLifeStep69(dt,now,w,h,z); soccerStep77(dt,w,h,z); playgroundStep79(dt,w,h,z); boulesStep81(dt,w,h,z); pumpStep89(dt); eqStep97(dt,w,h,z)
+    streetLife.separatePeople()
     }
   }
   if(!bench)race52.tick(dt);
   // Finish may open the results dialog halfway through the frame.
   if(race52.results){requestAnimationFrame(frame);return}
-  if(!bench&&!cab&&!pilot)yardStep65(now);
+  if(!bench&&!cab&&!pilot&&!onFoot)yardStep65(now);
   if(!bench&&!stream99.has(x,y)&&stream99.has(...safe99)){[x,y]=safe99;vx=vy=0;sync24(true)}
   updateCamera(dt, w, h, z);
 
@@ -158,6 +161,28 @@ function frame(now) {
   y = cam.y
   render17(fields, viewW, viewH, z); soccerGround77(viewW,viewH,z); playgroundGround79(viewW,viewH,z); boulesGround81(viewW,viewH,z); pumpGround89(viewW,viewH,z); eqGround97(viewW,viewH,z);
   yardPaint65(viewW,viewH,z,now,true);
+  drawCrossings40(viewW, viewH, z);
+  drawStopLines40(viewW, viewH, z);
+  trailPaint(viewW, viewH, z);
+  drawApproachesU(Math.hypot(viewW,viewH)/(2*z)+50);
+  drawStock(fields, viewW, viewH, z);
+  if(!bench)airside.ground(viewW,viewH,z)
+  if(!bench)farmyards.paint()
+  yardPaint65(viewW,viewH,z,now,false);
+  beachDraw40(fields, viewW, viewH, z, now);
+  pedestriansDraw40(viewW, viewH, z); soccerDraw77(viewW,viewH,z); playgroundDraw79(viewW,viewH,z); boulesDraw81(viewW,viewH,z); pumpDraw89(viewW,viewH,z); eqDraw97(viewW,viewH,z);
+  parkLifeDraw69(viewW,viewH,z);
+  gravesDraw100(viewW,viewH,z,now);
+  shrubsDraw69(viewW,viewH,z);
+  // Ground-level walkers and bikes must pass behind projected roofs.
+  const streetPlayer=!pilot&&!mech&&!cab&&!deck19&&!air20&&(onFoot||player.m.bike)
+  if(!bench)streetLife.drawDrivers()
+  cycleDraw86(false,viewW,viewH,z)
+  if(streetPlayer){
+    x=carX;y=carY
+    drawRoadPlayer()
+    x=cam.x;y=cam.y
+  }
   if (!depth) buildings.forEach((p, i) => {
     poly(p.map(([u, v]) => [u + 4, v + 5]), '#0005');
     poly(p, ['#a45e46', '#8b493a', '#777779', '#b77b53'][p.roof]);
@@ -174,19 +199,6 @@ function frame(now) {
     g.lineTo(...v);
     g.stroke()
   });
-  drawCrossings40(viewW, viewH, z);
-  drawStopLines40(viewW, viewH, z);
-  trailPaint(viewW, viewH, z);
-  drawApproachesU(Math.hypot(viewW,viewH)/(2*z)+50);
-  drawStock(fields, viewW, viewH, z);
-  if(!bench)airside.ground(viewW,viewH,z)
-  if(!bench)farmyards.paint()
-  yardPaint65(viewW,viewH,z,now,false);
-  beachDraw40(fields, viewW, viewH, z, now);
-  pedestriansDraw40(viewW, viewH, z); soccerDraw77(viewW,viewH,z); playgroundDraw79(viewW,viewH,z); boulesDraw81(viewW,viewH,z); pumpDraw89(viewW,viewH,z); eqDraw97(viewW,viewH,z);
-  parkLifeDraw69(viewW,viewH,z);
-  gravesDraw100(viewW,viewH,z,now);
-  shrubsDraw69(viewW,viewH,z);
   if(mech)spider.ground()
   if(mech&&depth)spider.town(viewW,viewH,z)
   else if (depth) city(buildings, viewW, viewH, z);
@@ -200,16 +212,18 @@ function frame(now) {
     if(pilot)flightModel.draw(pilot,aviation.time,true)
     aviation.render(0,viewW,viewH,z)
   }
-  parkedDraw73(viewW,viewH,z,carX,carY,w,h);race52.paint54();renderCars24(false, viewW, viewH, z);cycleDraw86(false,viewW,viewH,z);race52.cars(false);npcWaterDrawM();
+  streetLife.drawParked(viewW,viewH,z)
+  parkedDraw73(viewW,viewH,z,carX,carY,w,h);race52.paint54();renderCars24(false, viewW, viewH, z);race52.cars(false);npcWaterDrawM();
   if(!bench)railTraffic.paint(false,viewW,viewH,z)
   x = carX;
   y = carY
   bridgePaint19(viewW, viewH, z);
   const belowRail=!pilot&&!mech&&!cab&&!deck19&&!air20
-  if(belowRail)drawRoadPlayer()
+  if(belowRail&&!streetPlayer)drawRoadPlayer()
   x = cam.x;
   y = cam.y
   // Ground traffic passes under aircraft wings, above their shadows.
+  streetLife.drawParked(viewW,viewH,z,true)
   if(!bench)aviation.render(1,viewW,viewH,z)
   stream99.railBridges(viewW,viewH,z)
   renderCars24(true, viewW, viewH, z);cycleDraw86(true,viewW,viewH,z);race52.cars(true);
@@ -226,6 +240,7 @@ function frame(now) {
   if(mech)spider.draw()
   else if(!pilot&&!cab&&!belowRail)drawRoadPlayer()
   function drawRoadPlayer(){
+  if(onFoot){if(!streetLife.steppingOut)pedDraw40(onFoot);if(!deck19?.tunnelT)flyingGullsPaint40();return}
   vehicle20(now);
   if (sink) {
     const p = Math.min(1, Math.max(0, (now - sink.start - 700) / 2250))
@@ -243,6 +258,7 @@ function frame(now) {
   g.restore()
   }
   if(pilot&&!pilot.heli&&pilot.alt>60)skyTerrain.draw(pilot,w,h,z)
+  if(!bench&&!high)streetLife.paint()
   if(pilot)flightModel.draw(pilot,aviation.time)
   g.restore();
   if(!deck19?.tunnelT)weatherDraw40(w, h, z, shake20, now);
@@ -258,8 +274,8 @@ function frame(now) {
     g.drawImage(world17, 0, 0, w, h)
   }
   race52.overlay(w,h,z,heading);mini(w, h, roads);
-  speedometer(w, h, Math.hypot(vx, vy) * 3.6);
-  document.querySelector('#s').textContent = cab ? 'RAIL' : mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
+  if(!onFoot)speedometer(w, h, Math.hypot(vx, vy) * 3.6);
+  document.querySelector('#s').textContent = onFoot ? onFoot.swim?'SWIMMING':'ON FOOT' : cab ? 'RAIL' : mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
       (bench.start ?? now))) / 1000) + 's' : air20 ? 'AIR · ' + air20.h.toFixed(1) + ' m' : bankT?'EMBANKMENT':deck19 ? (deck19.tunnelT?'TUNNEL · ':'BRIDGE · ') +
     altitude20().toFixed(1) + ' m' : under19 ? 'UNDER BRIDGE' : on ? 'ROAD' : 'OFF ROAD';
   requestAnimationFrame(frame)
