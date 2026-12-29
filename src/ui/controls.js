@@ -57,7 +57,7 @@ zone.onpointermove = e => {
   axis = Math.sign(dx) * Math.min(1, Math.max(0, Math.abs(dx) - 4) * touch56.sensitivity() / Math.min(70, innerWidth * .14))
   stick.firstElementChild.style.transform = 'translateX(' + axis * 48 + 'px)'
 }
-for (const b of document.querySelectorAll('#pedals button')) b.onpointerdown = e => {
+for (const b of document.querySelectorAll('#pedals button,#footPad button')) b.onpointerdown = e => {
   b.setPointerCapture(e.pointerId);
   presses.set(e.pointerId, b.id);
   b.classList.add('active')

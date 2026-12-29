@@ -35,7 +35,8 @@ function overlap24(A, B) {
 function contact24(o, b) {
   if(onFoot&&(o===player||b===player))return
   if(o.m?.spider||b.m?.spider)return
-  if (Math.abs(o.z - b.z) > 1.65 || Math.abs(o.x - b.x) > 35 || Math.abs(o.y - b.y) > 35) return
+  const reach=35+(o.extra93?length24(o.m):0)+(b.extra93?length24(b.m):0)
+  if (Math.abs(o.z - b.z) > 1.65 || Math.abs(o.x - b.x) > reach || Math.abs(o.y - b.y) > reach) return
   for (const A of parts24(o))
     for (const B of parts24(b)) {
       let h = overlap24(A, B);
@@ -153,7 +154,7 @@ function move24(dt, preTurn, blocks, fields, now) {
       for(const p of parts24(o).slice(2)){if(stop)break;impactPart=p;x=p.x;y=p.y;a=p.a;impacts(now,fields);stop=treeBlocked;x=nx;y=ny;a=o.a}
       impactPart = null
     }
-    if(!stop&&!air20&&streetLife.occupied)stop=streetLife.parkedCollision(o)
+    if(!stop&&!air20&&streetLife.occupied)stop=streetLife.parkedCollision(o,true)
     if (!air20&&!deck19&&!stop) for(const n of parkedNear74(o.x,o.y,Math.max(20,rearReach24(m)+10))){const h=contact24(o,n);if(h)parkedImpact74(o,n,h)}
     if (!air20)
       for (const n of race52.vehicles()) {
@@ -163,7 +164,7 @@ function move24(dt, preTurn, blocks, fields, now) {
       }
     if (stop) {
       race52.hit61(player)
-      const normal = !deck19 && !animal && !treeBlocked && (surface25(o) || t && surface25(t))
+      const normal = !deck19 && !animal && !treeBlocked && (surface25(o) || t && surface25(t) || o.tail2 && parts24(o).slice(2).map(surface25).find(Boolean))
       if (normal) slide25(o, normal)
       x = ox;
       y = oy;

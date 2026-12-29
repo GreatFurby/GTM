@@ -106,6 +106,7 @@ function ready40() {
   nearPaving40 = index(groundPaths.sort((a, b) => b.w - a.w || a.id - b.id))
   lastSet40 = signature
   const keep = race52.tiles57(keys40(x, y, radius + 405),140)
+  carBlast.pruneWrecks(keep)
   for (const k of resident40.keys())
     if (!keep.includes(k)) resident40.delete(k)
   for (const k of keep)

@@ -1,7 +1,7 @@
 // All mode switches happen here. Vehicle objects retain their rig, paint, fuel
 // and damage. Only the original scenery key, never a streamed tile, is retained.
 const streetLife=(()=>{
-  const cfg={run:10/3.6,chase:12/3.6,swim:1.55,limit:5/3.6,reach:2.35,
+  const cfg={walk:10/3.6,run:15/3.6,chase:12/3.6,swim:1.55,limit:5/3.6,roll:15/3.6,reach:2.35,
     keep:5,anger:30,gesture:.7,fall:1.65,cooldown:2.8,impact:1.65,horn:3.2}
   const remembered=[],local=[],drivers=[]
   let time=0,lock=0,transition=0,selection=null,lastStep=0,messageUntil=0,door=null
@@ -25,13 +25,46 @@ const streetLife=(()=>{
   }
   function stop(o){return (o.loose||o.parked74?Math.hypot(o.ux||0,o.uy||0):Math.abs(o.speed||0))<=cfg.limit&&!(o.reverse27>0)}
   function remember(o){
-    o.speed=0;o.empty=true;o.spin25=0;o.braking=false
+    o.speed=Math.hypot(vx,vy)
+    if(o.speed>.05&&!o.m?.spider)o.coast={u:vx,v:vy}
+    else o.speed=0
+    o.empty=true;o.spin25=0;o.braking=false
     remembered.push(o)
     if(remembered.length>cfg.keep){
       const oldest=remembered.shift()
       if(active(oldest))local.push(oldest)
       else releaseSource(oldest)
     }
+  }
+  function coast(o,dt){
+    const c=o.coast,b=body(o)
+    const n=Math.max(1,Math.ceil(o.speed*dt/.55))
+    for(let i=0;i<n;i++){
+      const u=o.x+c.u*dt/n,v=o.y+c.v*dt/n
+      const oldX=o.x,oldY=o.y
+      b.x=u;b.y=v
+      let hit
+      if(stream99.has(u,v)&&!obstacle24(b,true)){
+        for(const other of [...cars24,...parkedNear74(u,v,14),...remembered,...local]){
+          if(other===o||other.kind)continue
+          if(contact24(b,other)){hit=other;break}
+        }
+        if(!hit){
+          o.x=u;o.y=v
+          if(o.tail)hitch(o)
+          continue
+        }
+      }
+      o.x=oldX;o.y=oldY
+      const dx=c.u/o.speed,dy=c.v/o.speed
+      carBody.damage(o,o.speed,dx,dy,u,v)
+      if(hit)carBody.damage(hit,o.speed,-dx,-dy,oldX,oldY,.65)
+      o.speed=0;delete o.coast
+      return
+    }
+    const next=Math.max(0,o.speed-dt*(1.15+.09*o.speed))
+    c.u*=next/o.speed;c.v*=next/o.speed;o.speed=next
+    if(!next)delete o.coast
   }
   function releaseSource(o){
     if(o.parkingKey)claimedBays.delete(o.parkingKey)
@@ -49,7 +82,7 @@ const streetLife=(()=>{
   function nearby(u,v,r){
     const rows=[]
     function add(o,occupied=false){
-      if(o.claimed||o.dead||o.alt>.5||Math.abs(o.x-u)>r+35||Math.abs(o.y-v)>r+35)return
+      if(o.claimed||o.dead||o.alt>.5||Math.abs(o.x-u)>r+(o.extra93?length24(o.m):35)||Math.abs(o.y-v)>r+(o.extra93?length24(o.m):35))return
       const shape=body(o)
       if(Math.abs((shape.z||0)-altitude20())>1.55)return
       rows.push({o,shape,occupied})
@@ -117,7 +150,7 @@ const streetLife=(()=>{
       nearest=f
       offset=(r>.09?-1:1)*(.78-Math.abs(r))*Math.min(1,(1.65-f)*1.5)
     }
-    if(!deck19)avoid(onFoot)
+    if(!deck19&&!onFoot?.dive)avoid(onFoot)
     for(const list of [people40,parkWalkers69,drivers])for(const q of list)avoid(q)
     const lateral=(p.v-v)*c-(p.u-u)*s
     if(!offset&&Math.abs(lateral)<.001)return [u,v]
@@ -125,7 +158,7 @@ const streetLife=(()=>{
       const side=lateral+clip24(target-lateral,-dt*1.35,dt*1.35)
       const U=u-s*side,V=v+c*side
       if(!pedFree40(U,V,.56)||p.f&&!parkFree69(p.f,U,V)||stream99.pavedQ(U,V)&&!stream99.pavedQ(u,v))continue
-      if(personAt(U,V,p)||onFoot&&!deck19&&Math.hypot(x-U,y-V)<spacing)continue
+      if(personAt(U,V,p)||onFoot&&!onFoot.dive&&!deck19&&Math.hypot(x-U,y-V)<spacing)continue
       return [U,V]
     }
     return null
@@ -135,7 +168,7 @@ const streetLife=(()=>{
   function separatePeople(){
     const crowd=[]
     for(const list of groups())for(const p of list)if(Number.isFinite(p.u)&&Number.isFinite(p.v))crowd.push(p)
-    if(onFoot&&!deck19)crowd.push(onFoot)
+    if(onFoot&&!onFoot.dive&&!deck19)crowd.push(onFoot)
     for(const p of beachPeople40.values())if(beachNow40-p.seen<150)crowd.push(p)
     function shift(p,dx,dy){
       if(p===onFoot||p.state==='sit'||p.fall>0)return false
@@ -215,7 +248,7 @@ const streetLife=(()=>{
     let best=null,range=cfg.reach
     for(const item of rows){
       const {o,shape:b}=item
-      if(o.fall||!o.m&&!o.kind||o.kind&&!o.parked&&!o.empty||!stop(o)||!active(o)||o.cool15>time)continue
+      if(o.wreck||o.fall||!o.m&&!o.kind||o.kind&&!o.parked&&!o.empty||!stop(o)||!active(o)||o.cool15>time)continue
       const d=gap(b,x,y)
       if(d>range)continue
       const c=Math.cos(b.a),s=Math.sin(b.a),dx=x-b.x,dy=y-b.y
@@ -235,6 +268,7 @@ const streetLife=(()=>{
     return {u,v,h,look:skin,phase:0,state:'idle',fall:0,age:0}
   }
   function leaveFoot(){
+    if(onFoot?.dive)skydive.finish()
     onFoot=null;selection=null
     document.body.classList.remove('walking15')
     $('hint').textContent='‹ DRAG TO STEER ›'
@@ -250,12 +284,58 @@ const streetLife=(()=>{
     // Keep an avatar-sized contact body for shared terrain and camera routines.
     player=make24(fleet[1],0,x,y,a);player.L=player.B=.56
     document.body.classList.add('walking15')
-    $('hint').textContent='DRAG TO RUN'
+    $('hint').textContent='HOLD TO MOVE'
     vx=vy=0;prevTrail=null;clearInputs();sync24(true)
     transition=.95
   }
+  function repairTarget(){
+    if(pilot||railTraffic.driver)return null
+    const o=onFoot?(selection&&!selection.occupied?selection.o:null):player
+    return carBody.eligible(o)&&!o.destroyed?o:null
+  }
+  function destroyCar(o){
+    const driving=o===player&&!onFoot&&!pilot&&!railTraffic.driver
+    if(door?.o===o)door=null
+    if(selection?.o===o)selection=null
+    if(o.parkingKey)claimedBays.add(o.parkingKey)
+    if(o.racer57)race52.removeCar(o)
+    remove(o)
+    carBlast.addWreck(o)
+    if(!driving)return
+    if(race52.running||race52.locked)race52.end()
+    sink=air20=null
+    const rows=nearby(x,y,20),X=x,Y=y
+    // Prefer a forward diagonal landing, testing both sides of the street.
+    let landing
+    for(const distance of [5.4,4.2,3.3,2.4,1.5]){
+      for(const turn of [-.84,.84,-1.5,1.5,0,2.3,-2.3,Math.PI]){
+        const heading=o.a+turn,u=X+Math.cos(heading)*distance,v=Y+Math.sin(heading)*distance
+        if(!clear(u,v,rows,true,o)||personAt(u,v))continue
+        landing=[u,v];break
+      }
+      if(landing)break
+    }
+    walking(o,landing||exitPoint(o,rows)||[X,Y],true)
+    onFoot.launch={X,Y,start:time,angle:o.a}
+    onFoot.immune=time+cfg.cooldown
+  }
+  function drawEjection(){
+    const p=onFoot,flight=p?.launch
+    if(!flight)return
+    const f=clip24((time-flight.start)/.64,0,1)
+    if(f>=1){delete p.launch;return}
+    const arc=4*f*(1-f),u=flight.X+(p.u-flight.X)*f,v=flight.Y+(p.v-flight.Y)*f
+    g.save()
+    g.translate(u,v)
+    pedOval40(.18,.22,.52,.27,'#0d162a60',p.h)
+    g.translate(-.25*arc,-1.15*arc)
+    g.scale(1+arc*.42,1+arc*.42)
+    g.rotate(flight.angle+f*Math.PI*2)
+    figure15(g,p.look,0,'idle',0,p.prone)
+    g.restore()
+  }
   function canExit(){
-    return !blocked()&&Math.hypot(vx,vy)<=cfg.limit&&(!pilot||!pilot.alt&&!pilot.auto&&!pilot.recovery&&stop(pilot))
+    return !blocked()
   }
   function riderLook(o){
     if(o===player)return look
@@ -269,13 +349,27 @@ const streetLife=(()=>{
   }
   function interact(){
     if(blocked()||document.querySelector('dialog[open]')||time<lock||onFoot?.fall>0)return
+    if(onFoot?.dive){skydive.deploy();return}
     if(!onFoot){
-      if(!canExit()){say('Stop to get out');return}
-      const o=pilot||player,pos=exitPoint(o,nearby(x,y,45))
+      if(pilot?.alt>0){
+        const aircraft=pilot
+        walking(aircraft,[x,y])
+        skydive.begin(aircraft)
+        return
+      }
+      const fast=Math.hypot(vx,vy)>cfg.roll
+      const o=pilot||player,rows=nearby(x,y,45)
+      let pos=exitPoint(o,rows)
+      if(!pos)pos=clearSpot(rows,10)
       if(!pos){say('No clear space beside vehicle');return}
       if(!pilot)o.deck15=deck19
-      else{o.parked=true;o.turn=o.bank=o.pitch=0}
-      remember(o);walking(o,pos);swing(o,...pos,false);return
+      else{o.auto=null;o.parked=true;o.turn=o.bank=o.pitch=0}
+      remember(o);walking(o,pos,fast);swing(o,...pos,false)
+      if(fast){
+        onFoot.launch={X:o.x,Y:o.y,start:time,angle:o.a}
+        onFoot.immune=time+cfg.cooldown
+      }
+      return
     }
     const t=target(nearby(x,y,40))
     if(!t)return
@@ -293,6 +387,7 @@ const streetLife=(()=>{
     }
     swing(o,x,y,true)
     remove(o)
+    delete o.coast
     x=o.x;y=o.y;a=o.a;vx=vy=0
     leaveFoot()
     if(o.kind){
@@ -324,22 +419,46 @@ const streetLife=(()=>{
     osc.connect(gain);gain.connect(master);osc.start(t);osc.stop(t+duration+.01)
     osc.onended=()=>{osc.disconnect();gain.disconnect()}
   }
+  function clearSpot(rows,radius){
+    for(let r=0;r<=radius;r+=1.2)for(let i=0;i<(r?24:1);i++){
+      const u=x+r*Math.cos(i*Math.PI/12),v=y+r*Math.sin(i*Math.PI/12)
+      if(!stream99.has(u,v)||!clear(u,v,rows)||personAt(u,v))continue
+      return [u,v]
+    }
+  }
+  function touchdown(){
+    const pos=clearSpot(nearby(x,y,65),64)
+    if(pos){x=onFoot.u=pos[0];y=onFoot.v=pos[1]}
+  }
   function move(dt){
+    if(onFoot.dive){
+      if(skydive.step(dt)){
+        touchdown();skydive.finish();sync24(true)
+        onFoot.immune=time+1
+      }
+      return
+    }
     const o=onFoot
     if(o.fall>0){fallStep(o,dt);vx=vy=0;return}
-    const forward=footAxisY||Number(!!(keys.w||keys.z||keys.ArrowUp))-Number(!!(keys.s||keys.ArrowDown))
-    const side=axis||Number(!!(keys.d||keys.ArrowRight))-Number(!!(keys.a||keys.q||keys.ArrowLeft))
+    const turn=Number(held('right56'))-Number(held('left56'))
+    const touchMove=held('walk15')||held('run15'),running=held('run15')||keys.Shift
+    const forward=Number(!!(keys.w||keys.z||keys.ArrowUp))-Number(!!(keys.s||keys.ArrowDown))
+    const side=Number(!!(keys.d||keys.ArrowRight))-Number(!!(keys.a||keys.q||keys.ArrowLeft))
     const length=Math.hypot(forward,side)
     o.swim=wet(x,y)
     vx=vy=0;o.state='idle'
-    if(!length){o.input=null;return}
+    if(turn||touchMove){
+      o.input=null;o.turnDelay=0
+      a=o.h=wrap24(o.h+turn*dt*2.65)
+      if(!touchMove)return
+    }else if(!length){o.input=null;return}
     // Anchor a held direction in world space so the turning camera cannot steer it.
     const input=Math.atan2(side,forward)
-    if(o.input==null||Math.abs(wrap24(input-o.input))>.045){
-      o.h=o.input==null||!footAxisY&&!axis ? cam.a+input : o.h+wrap24(input-o.input)
+    if(!touchMove&&(o.input==null||Math.abs(wrap24(input-o.input))>.045)){
+      o.h=cam.a+input
       o.input=input;o.turnDelay=.085
     }
-    const speed=o.swim?cfg.swim:cfg.run,dx=dt*speed*Math.cos(o.h),dy=dt*speed*Math.sin(o.h)
+    const speed=o.swim?cfg.swim:running?cfg.run:cfg.walk,dx=dt*speed*Math.cos(o.h),dy=dt*speed*Math.sin(o.h)
     const rows=nearby(x,y,10)
     for(const [u,v] of [[x+dx,y+dy],[x+dx,y],[x,y+dy]]){
       if(Math.hypot(u-x,v-y)<.00001)continue
@@ -352,14 +471,14 @@ const streetLife=(()=>{
       }
       if(!clear(u,v,rows)||!deck19&&personAt(u,v,o)){deck19=old;continue}
       vx=(u-x)/dt;vy=(v-y)/dt;x=o.u=u;y=o.v=v
-      o.phase+=dt*(o.swim?4.7:11.5);o.state='run'
+      o.phase+=dt*(o.swim?4.7:running?15:11.5);o.state='run'
       o.turnDelay-=dt
       if(o.turnDelay<=0)a=o.h
       if(time>lastStep){
         if(o.swim)sound15(315,.03,.16)
         else if(deck19||paved652(x,y))sound15(172,.06,.073)
         else sound15(110,.036,.105)
-        lastStep=time+.27
+        lastStep=time+(running&&!o.swim?.20:.27)
       }
       break
     }
@@ -376,7 +495,7 @@ const streetLife=(()=>{
         o.honk15=time+cfg.horn
       }
     }
-    if(onFoot&&!onFoot.swim&&Math.abs(o.z-player.z)<1.55)limit(x,y,.49)
+    if(onFoot&&!onFoot.dive&&!onFoot.swim&&Math.abs(o.z-player.z)<1.55)limit(x,y,.49)
     for(const list of [remembered,local])for(const b of list){
       if(b.m?.spider||Math.abs((b.z||0)-o.z)>1.55||Math.abs(b.x-o.x)>80||Math.abs(b.y-o.y)>80||!active(b))continue
       for(const q of parts24(body(b)))limit(q.x,q.y,q.B*.5)
@@ -386,7 +505,7 @@ const streetLife=(()=>{
   function hitWalker(rows){
     const p=onFoot
     for(const {o,shape} of rows){
-      if(o.empty||o.parked||o.m?.spider)continue
+      if((o.empty||o.parked)&&!o.coast||o.m?.spider)continue
       for(const b of parts24(shape)){
         if(!pedPointInCar40(x,y,b,.32))continue
         const safe={u:x,v:y}
@@ -466,7 +585,7 @@ const streetLife=(()=>{
     const o=p.vehicle
     p.life-=dt
     if(!stream99.has(p.u,p.v)||Math.hypot(x-p.u,y-p.v)>160)return false
-    if(p.life<=0||p.stuck>4||!active(o)||o!==player&&!remembered.includes(o)&&!local.includes(o)){
+    if(o.destroyed||p.life<=0||p.stuck>4||!active(o)||o!==player&&!remembered.includes(o)&&!local.includes(o)){
       retireDriver(p);return false
     }
     if(evade(p,dt))return true
@@ -495,18 +614,19 @@ const streetLife=(()=>{
   }
   function step(dt,now){
     time+=dt
+    for(const list of [remembered,local])for(const o of list)if(o.coast)coast(o,dt)
     if(door&&time-door.start>=.6){sound15(115,.12,.13);door=null}
     transition=Math.max(0,transition-dt)
     for(let i=local.length-1;i>=0;i--)if(!active(local[i]))releaseSource(local.splice(i,1)[0])
     for(let i=drivers.length-1;i>=0;i--)if(!chase(drivers[i],dt))drivers.splice(i,1)
     if(time>messageUntil&&!notice.hidden)notice.hidden=true
     selection=null
-    if(onFoot){
+    if(onFoot&&!onFoot.dive){
       const rows=nearby(x,y,38)
-      hitWalker(rows)
+      if(!onFoot.launch)hitWalker(rows)
       if(!onFoot.fall&&time>=lock)selection=target(rows)
     }
-    const action=selection?selection.occupied?'Hijack':'Enter':!onFoot&&canExit()?'Exit':''
+    const action=onFoot?.dive?(onFoot.dive.open?'':'Deploy parachute'):pilot?.alt>0&&canExit()?'Jump':selection?selection.occupied?'Hijack':'Enter':!onFoot&&canExit()?'Exit':''
     const hide=!action||time<lock
     if(button.hidden!==hide)button.hidden=hide
     if(action&&button.dataset.action!==action){
@@ -544,15 +664,22 @@ const streetLife=(()=>{
     if(door?.entering&&time-door.start<.174)pedDraw40(door.walker)
     for(const p of drivers)pedDraw40(p)
   }
-  function parkedCollision(o){
+  function parkedCollision(o,impact=false){
     for(const list of [remembered,local])for(const b of list){
-      if(b.m?.spider||Math.abs(o.x-b.x)>50||Math.abs(o.y-b.y)>50)continue
+      if(b.m?.spider)continue
       if(!active(b))continue
       const hit=contact24(o,body(b))
-      if(hit)return true
+      if(hit){
+        if(impact){
+          const speed=vx*hit.i+vy*hit.j
+          carBody.damage(o,speed,hit.i,hit.j,hit.Q.x,hit.Q.y,.77,0,hit.P)
+          carBody.damage(b,speed,-hit.i,-hit.j,hit.P.x,hit.P.y,.65,0,hit.Q)
+        }
+        return true
+      }
     }
     return false
   }
-  return {look,riderLook,drawDrivers,separatePeople,walkTarget,get steppingOut(){return door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
+  return {resumeFoot(){player.destroyed=true;walking(player,[x,y])},look,riderLook,drawDrivers,separatePeople,walkTarget,repairTarget,destroyCar,drawEjection,leftCars:()=>remembered.concat(local),get steppingOut(){return !!onFoot?.launch||door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
     get transition(){return transition>0},get occupied(){return remembered.length+local.length}}
 })()

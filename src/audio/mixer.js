@@ -130,9 +130,22 @@ function enableAudio() {
           base,
           rms
         } = active26, t = ctx.currentTime, n = rpm / motors25[id][2]
-        src.playbackRate.setTargetAtTime(rpm / base, t, .033)
+        const rough=carBody.critical(player)
+        const miss=rough?Math.max(0,Math.sin(t*37+1.5*Math.sin(t*13)))*(.55+.45*Math.sin(t*8)):0
+        if(rough&&!sink&&t>(player.knockAt||0)){
+          // Short irregular metallic ticks layered over the sputtering motor.
+          player.knockAt=t+(.12+Math.random()*.15)/(1+n)
+          const knock=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain()
+          knock.buffer=noise;filter.type='bandpass';filter.frequency.value=670+430*n;filter.Q.value=3
+          level.gain.setValueAtTime(.14+load*.1,t)
+          level.gain.exponentialRampToValueAtTime(.0001,t+.065)
+          knock.connect(filter);filter.connect(level);level.connect(master)
+          knock.start(t);knock.stop(t+.07)
+          knock.onended=()=>{knock.disconnect();filter.disconnect();level.disconnect()}
+        }
+        src.playbackRate.setTargetAtTime(rpm / base*(1-.18*miss), t, rough?.012:.033)
         tone.frequency.setTargetAtTime(410 + 500 * n + load * (530 + 940 * n), t, .045)
-        gain.gain.setTargetAtTime(sink ? 0 : (.092 + .048 * n + .105 * load) * (player.change ? .54 : 1) / rms, t, .04)
+        gain.gain.setTargetAtTime(sink ? 0 : (.092 + .048 * n + .105 * load) * (player.change ? .54 : 1)*(1-.88*miss) / rms, t, rough?.008:.04)
       }
       const rubber = voice(null, 'bandpass', 6),
         squeal = voice('sine', 'lowpass', 1),

@@ -99,9 +99,19 @@ body.flying :is(#railEntry,#testingBtn53,#rBtn,#drift){display:none}
 #interact15[data-action=Hijack]{color:#ffdc94;border-color:#ffb561;background:#482d1aec}
 #footNote{bottom:auto;top:calc(var(--t) + 94px);pointer-events:none;max-width:45vw}
 .touch #interact15{bottom:calc(var(--b) + var(--p) + 15px);min-height:48px}
-.touch.walking15 #interact15{left:auto;right:var(--r);bottom:var(--b);min-width:94px;min-height:60px;font-size:16px}
-.walking15 :is(#pedals,#steerPad56,#railEntry,#planesBtn,#rBtn,#resetBtn,#tools,#cityTeleportBtn102),.boarded :is(#leaveFlight,#planesBtn){display:none!important}
-.touch.walking15 #zone{display:block;right:28%}
+.touch.walking15 #interact15{left:50%;transform:translateX(-50%);bottom:var(--b);min-width:84px;min-height:50px;font-size:15px}
+.walking15 :is(#pedals,#zone,#railEntry,#planesBtn,#rBtn,#resetBtn,#tools,#cityTeleportBtn102),.boarded :is(#leaveFlight,#planesBtn){display:none!important}
+#footPad{display:none;position:fixed;right:var(--r);bottom:var(--b);gap:7px;flex-direction:column}
+.touch.walking15 :is(#steerPad56,#footPad){display:flex}
+#footPad button{width:min(24vw,calc(var(--p) + 22px));height:var(--p);padding:0;border-radius:16px;font-weight:bold;font-size:16px;color:#d4ffff;background:#102637ee;border:1px solid #65d8c6}
+#footPad #run15{color:#ffdc94;border-color:#ffb561}
+#footPad button.active,#footPad #run15.active{background:#ffbf65;color:#13222b}
+@media(orientation:portrait){.touch.walking15 #interact15{bottom:calc(var(--b) + var(--p) + 8px)}}
 .walking15 #hint{height:56px;color:#c5e1ec}
 .walking15 #stick{width:88px;height:88px}
 @media(max-height:400px){.touch:not(.walking15) #interact15{bottom:calc(var(--b) + var(--p) + 5px);min-height:39px;padding:8px}}
+
+#diveMeter{position:fixed;left:50%;transform:translateX(-50%);top:14px;background:#102637ec;color:#fff;padding:8px 13px;border-radius:12px;font-weight:700;white-space:nowrap;z-index:3}
+.touch.walking15.diving #zone{display:block!important;right:39%}
+.touch.walking15.diving :is(#footPad,#steerPad56){display:none!important}
+.touch.walking15.diving #interact15{bottom:var(--b);left:auto;right:var(--r);transform:none;background:#923719;border-color:#ffc56a;color:white}

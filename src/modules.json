@@ -23,7 +23,8 @@
   "ui/controls.js",
   "audio/mixer.js",
   "ui/menu.js",
-  "vehicles/fleet.js",
+  "vehicles/car-blast.js","vehicles/truck-panels.js","vehicles/farm-panels.js","vehicles/bus-panels.js","vehicles/car-body.js",
+  "vehicles/special-models.js","vehicles/fleet.js",
   "vehicles/physics.js",
   "world/obstacles.js",
   "vehicles/traffic.js",
@@ -37,5 +38,5 @@
   "ui/missing-assets.js",
   "world/cemeteries.js","engine/stream.js","engine/navigation.js","ui/map.js",
   "vehicles/rail.js","ui/rail-cab.js","world/airports.js","vehicles/air-art.js",
-  "vehicles/aviation.js","world/airside.js","world/sky-terrain.js","vehicles/flight-model.js","vehicles/flight.js","vehicles/street-life.js","engine/save.js","engine/start.js"
+  "vehicles/aviation.js","world/airside.js","world/sky-terrain.js","vehicles/flight-model.js","vehicles/flight.js","vehicles/skydive.js","vehicles/street-life.js","engine/save.js","engine/start.js"
 ]

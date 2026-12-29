@@ -81,6 +81,10 @@ function bounce25(A, B, h) {
   const ia = inertia(P, invA),
     ib = inertia(Q, invB)
   const impulse = Math.max(0, rel) * (rel > 3 ? 1.18 : 1) / (invA + invB + a1 * a1 * ia + a2 * a2 * ib)
+  // Velocity lost along the collision normal discounts glancing blows
+  // and lets heavier vehicles absorb a larger share of the momentum.
+  carBody.damage(A,impulse*invA,i,j,X,Y,1,0,P)
+  carBody.damage(B,impulse*invB,-i,-j,X,Y,1,0,Q)
   const drag = clip24(((v - V) * i - (u - U) * j) / (invA + invB), -.18 * impulse, .18 * impulse)
 
   function push(o, p, inv, sign, arm, I, u, v) {
@@ -118,7 +122,7 @@ function bounce25(A, B, h) {
       vy = v;
       o.slip25 = Math.max(o.slip25 || 0, Math.min(1.35, strength * .068))
     } else if(o.parked74){
-      o.ux=u;o.uy=v;o.speed=Math.hypot(u,v);if(rel>1.8&&!o.alarm74){o.alarm74=tick13+30000;o.horn74=0;alarms74.add(o)}
+      o.ux=u;o.uy=v;o.speed=Math.hypot(u,v);if(!o.wreck&&rel>1.8&&!o.alarm74){o.alarm74=tick13+30000;o.horn74=0;alarms74.add(o)}
     } else if(o.racer57){
       o.ux=u;o.uy=v;o.speed=Math.hypot(u,v)
       o.slip25=Math.max(o.slip25||0,Math.min(1.35,strength*.068))
@@ -158,7 +162,7 @@ function surface25(o) {
         dy = o.y - Y - s * d,
         D = Math.hypot(dx, dy)
       if (D < best && D > .001) {
-        normal = [dx / D, dy / D];
+        normal = [dx / D, dy / D, X+c*d, Y+s*d];
         best = D
       }
     }
@@ -169,6 +173,7 @@ function surface25(o) {
 function slide25(o, n) {
   let [u, v] = velocity25(o), [i, j] = n, d = u * i + v * j
   if (d < 0) {
+    carBody.damage(o,-d,-i,-j,n[2],n[3])
     u = (u - 1.11 * d * i) * .97;
     v = (v - 1.11 * d * j) * .97
     effects25(o.x - i, o.y - j, Math.max(-d, Math.min(5, Math.hypot(u, v) * .25)), 'stone')

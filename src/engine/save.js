@@ -41,7 +41,8 @@ const driveSave=(()=>{
   function write(){
     if(!ready||bench||inspector40.active||railCab.loading||race52.running||race52.locked||
        race52.results||sink||air20||player.fall82||!stream99.has(x,y))return
-    const road=onFoot?.road||pilot?.road||railCab.parked||{x,y,a,player,deck19}
+    const foot=!!onFoot?.road?.player.destroyed
+    const road=foot?{x,y,a,player:onFoot.road.player,deck19}:onFoot?.road||pilot?.road||railCab.parked||{x,y,a,player,deck19}
     const car=road.player
     if(![road.x,road.y,road.a].every(Number.isFinite))return
     let deckHeight=road.deckHeight??null
@@ -51,8 +52,10 @@ const driveSave=(()=>{
     }
     const dest=race52.destination
     const gps=dest?.streetGoal?{x:dest.x,y:dest.y,name:dest.name}:null
-    const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,sky:sky(),gps,
-      model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot()})
+    const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,sky:sky(),gps,foot,wrecks:carBlast.snapshot(),
+      model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot(),
+      // A destroyed car must not explode again when resuming the road checkpoint.
+      ...(!car.destroyed&&{condition:car.condition,dents:car.dents,tailDents:car.tailDents,busDents:car.busDents,fuse:car.fuse})})
     if(value===last)return
     try{localStorage.setItem(key,value);last=value}catch{/* Storage may be disabled. */}
   }
@@ -72,6 +75,8 @@ const driveSave=(()=>{
     if(!model||!Number.isInteger(q.color))return
     const road={x:q.x,y:q.y,a:q.a,player:make24(model,q.color,q.x,q.y,q.a),
       deckHeight:Number.isFinite(q.deckHeight)?q.deckHeight:null,deck19:null,bankT:null,under19:false}
+    carBody.restore(road.player,q)
+    carBlast.restore(q.wrecks)
     $('load40').textContent='Resuming drive…'
     if(q.rail){
       const unit=railTraffic.restore(q.rail)
@@ -82,6 +87,7 @@ const driveSave=(()=>{
     ;({x,y,a,player}=road)
     if(road.deckHeight!=null)deck19=deckAt(road.deckHeight)
     sync24(true);zoom=driveZoom(0)
+    if(q.foot)streetLife.resumeFoot()
     await restoreTrip(q)
   }
   async function start(){

@@ -663,6 +663,7 @@ function rail19(nx, ny) {
       sign = Math.sign(excess)
     const height = height20(b, t.s)
     if(vn*sign>.5)race52.hit61(player)
+    carBody.damage(player,vn*sign,-fy*sign,fx*sign,null,null,.57)
     if (break20(b, t, sign, vn * sign > 1.5 ? Math.max(vn * sign, Math.hypot(vx, vy) * .25) : vn * sign)) {
       if (Math.abs(t.side) > b.rail - .18) {
         deck19 = null;

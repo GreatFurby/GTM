@@ -409,6 +409,9 @@ function populate24(radius, now) {
       if (!motor && o.route.length < 2 || o.route.reduce((d, r) => d + r.L, -o.d) < 80 || parts24(o).some(t => obstacle24(t,
           true)) || cars24.some(b => contact24(b, o))) continue
       if(streetLife.occupied&&streetLife.parkedCollision(o)||race52.suppressed60(o))continue
+      let overlapsWreck=false
+      for(const b of moved74)if(b.wreck&&contact24(o,b)){overlapsWreck=true;break}
+      if(overlapsWreck)continue
       cars24.push(o);
       active++
     }
@@ -421,7 +424,7 @@ function sense24(o, all) {
     c = Math.cos(o.a),
     s = Math.sin(o.a),
     panic = player.m.spider && Math.hypot(o.x-x,o.y-y)<270,
-    pace = Math.min(m.horse ? (m.carriage ? 5.5 : 7.5) : m.max / 3.6, e.v * o.factor * (panic?1.55:1))
+    pace = Math.min(m.horse ? (m.carriage ? 5.5 : 7.5) : m.max*(carBody.critical(o)?.55:1) / 3.6, e.v * o.factor * (panic?1.55:1))
   let want = pace,
     clear = 0,
     straight = true,
@@ -464,7 +467,7 @@ function sense24(o, all) {
     }
     if (F > 0 && Math.abs(Y - o.shift) < (b.B + o.B) / 2 && dir <= -.5 && F < 8 + o.speed * .5 + o.speed ** 2 / (2 * m
       .brake)) want = 0
-    if (b === player && F > 0 && Math.abs(dir) < .65 && Math.abs(Y - o.shift) < b.L * .5 + o.B * .5 && F < 7 + o.speed ** 2 /
+    if ((b === player || b.wreck) && F > 0 && Math.abs(dir) < .65 && Math.abs(Y - o.shift) < b.L * .5 + o.B * .5 && F < 7 + o.speed ** 2 /
       (2 * m.brake)) want = 0
   }
   // Reserve priority at the next shared junction. Tie goes to the first arrival.
@@ -543,7 +546,6 @@ function settle25(all) {
       const A = all[k]
       for (let j = k + 1; j < all.length; j++) {
         const B = all[j]
-        if (Math.abs(A.x - B.x) > 34 || Math.abs(A.y - B.y) > 34) continue
         const h = contact24(A, B)
         if (!h) continue
         any = true
@@ -568,7 +570,7 @@ function settle25(all) {
           if (o === player) {
             x = o.x;
             y = o.y
-          } else if (!o.loose && !o.racer57) {
+          } else if (!o.parked74 && !o.loose && !o.racer57) {
             o.dx += dx;
             o.dy += dy;
             o.hold = Math.max(o.hold, .18)
@@ -590,6 +592,8 @@ function traffic24(dt, now, w, h, z) {
   const radius = Math.hypot(w, h) / (2 * z),
     cap = Math.ceil(density24[count24] * trafficFactor40(weather40.minutes)),
     all = onFoot||pilot||sink||race52.results||player.m.spider||railTraffic.driver ? [...race52.vehicles()] : [player, ...race52.vehicles()]
+  // Share the same bodies for sensing, impacts and post-impact separation.
+  for(const b of moved74)if(b.wreck)all.push(b)
   for (let i = cars24.length - 1; i >= 0; i--) {
     const o = cars24[i],
       D = Math.hypot(o.x - x, o.y - y)
@@ -639,7 +643,6 @@ function traffic24(dt, now, w, h, z) {
     let blocked = streetLife.occupied&&streetLife.parkedCollision(o)
     for (const b of all) {
       if (b === o) continue
-      if (Math.abs(o.x - b.x) > 35 || Math.abs(o.y - b.y) > 35) continue
       const hit = contact24(o, b);
       if (!hit) continue
       o.jamContact40 = now;

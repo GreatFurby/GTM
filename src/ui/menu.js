@@ -5,7 +5,7 @@ onkeydown = e => {
   if (garage.open||menu.open||race52.paused) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return
   unlockSound()
-  if((e.key==='Enter'||key(e)==='f')&&!document.querySelector('dialog[open]')){
+  if((e.key==='Enter'||key(e)==='f'||onFoot?.dive&&e.key===' ')&&!document.querySelector('dialog[open]')){
     e.preventDefault()
     if(!e.repeat)streetLife.interact()
     return
@@ -24,7 +24,20 @@ onkeyup = e => delete keys[key(e)]
 const menu = $('menu'),
   toggle = $('menuToggle');
 
+function damageMenu(){
+ const car=streetLife.repairTarget()
+ $('repairCar').disabled=!car||car.condition===100
+ $('carDamage').textContent='Vehicle damage · '+(carBody.enabled?'on':'off')
+ $('carDamage').setAttribute('aria-pressed',String(carBody.enabled))
+}
+$('carDamage').onclick=()=>{carBody.setEnabled(!carBody.enabled);damageMenu()}
+$('repairCar').onclick=()=>{
+ carBody.repair(streetLife.repairTarget())
+ damageMenu()
+ closeMenu()
+}
 function show53(test){
+ if(test)damageMenu()
  $('home53').hidden=test
  $('testing53').hidden=!test
  $('back53').textContent=test?'Back':'Resume'

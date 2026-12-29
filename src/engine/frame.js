@@ -40,7 +40,8 @@ function frame(now) {
   let dt = clip24(elapsed, .0001, .035);
   last = now;
   const safe99=[x,y];weatherStep40(dt);
-  const high=pilot&&!pilot.heli&&pilot.alt>=135
+  const aerial=onFoot?.dive||(pilot&&!pilot.heli?pilot:null)
+  const high=aerial?.alt>=135
   if(!bench&&!high)farmyards.prepare()
   const cab=railTraffic.driver,mech=player.m.spider&&!bench
   const range=mech?Math.hypot(innerWidth,innerHeight)/(2*driveZoom(0))+55:Math.hypot(innerWidth, innerHeight) / 7 + 24 + cam.off + (player.m.extra93?length24(player.m):0)
@@ -85,7 +86,7 @@ function frame(now) {
     h = innerHeight,
     z;
   if (!bench) {
-    const gap = (pilot?flight.zoom():cab?railCab.zoom():driveZoom(speed)) - zoom
+    const gap = (onFoot?.dive?skydive.zoom():pilot?flight.zoom():cab?railCab.zoom():driveZoom(speed)) - zoom
     zoom += gap * (1 - Math.exp(-dt * (1.5 + Math.min(1.5, Math.abs(gap) * .5))))
   }
   if(mech&&!streetLife.transition)zoom=driveZoom(speed)
@@ -105,6 +106,8 @@ function frame(now) {
     farmyards.step(dt,now)
     }
     aviation.step(dt)
+    carBlast.step(dt)
+    carBody.step(Math.min(.25,elapsed))
     streetLife.step(dt,now)
     if(!high){
     pedestriansStep40(dt, now, w, h, z);
@@ -164,6 +167,7 @@ function frame(now) {
   drawCrossings40(viewW, viewH, z);
   drawStopLines40(viewW, viewH, z);
   trailPaint(viewW, viewH, z);
+  carBlast.ground()
   drawApproachesU(Math.hypot(viewW,viewH)/(2*z)+50);
   drawStock(fields, viewW, viewH, z);
   if(!bench)airside.ground(viewW,viewH,z)
@@ -240,7 +244,7 @@ function frame(now) {
   if(mech)spider.draw()
   else if(!pilot&&!cab&&!belowRail)drawRoadPlayer()
   function drawRoadPlayer(){
-  if(onFoot){if(!streetLife.steppingOut)pedDraw40(onFoot);if(!deck19?.tunnelT)flyingGullsPaint40();return}
+  if(onFoot){if(!onFoot.dive&&!streetLife.steppingOut)pedDraw40(onFoot);if(!deck19?.tunnelT)flyingGullsPaint40();return}
   vehicle20(now);
   if (sink) {
     const p = Math.min(1, Math.max(0, (now - sink.start - 700) / 2250))
@@ -257,9 +261,10 @@ function frame(now) {
   if(!bench&&!deck19?.tunnelT)aviation.render(2,viewW,viewH,z)
   g.restore()
   }
-  if(pilot&&!pilot.heli&&pilot.alt>60)skyTerrain.draw(pilot,w,h,z)
-  if(!bench&&!high)streetLife.paint()
+  if(aerial?.alt>60)skyTerrain.draw(aerial,w,h,z)
+  if(!bench&&!high){streetLife.paint();carBlast.draw();streetLife.drawEjection()}
   if(pilot)flightModel.draw(pilot,aviation.time)
+  if(onFoot?.dive)skydive.draw(z)
   g.restore();
   if(!deck19?.tunnelT)weatherDraw40(w, h, z, shake20, now);
   if(mech&&weather40.look.nightness>.1){
@@ -275,7 +280,7 @@ function frame(now) {
   }
   race52.overlay(w,h,z,heading);mini(w, h, roads);
   if(!onFoot)speedometer(w, h, Math.hypot(vx, vy) * 3.6);
-  document.querySelector('#s').textContent = onFoot ? onFoot.swim?'SWIMMING':'ON FOOT' : cab ? 'RAIL' : mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
+  document.querySelector('#s').textContent = onFoot ? onFoot.dive?'SKYDIVING':onFoot.swim?'SWIMMING':'ON FOOT' : cab ? 'RAIL' : mech ? spider.status() : sink ? 'SINKING…' : player.fall82 ? 'RETRIEVING BICYCLE…' : bench ? (depth ? '3D ' : '2D ') + Math.ceil((11000 - (now -
       (bench.start ?? now))) / 1000) + 's' : air20 ? 'AIR · ' + air20.h.toFixed(1) + ' m' : bankT?'EMBANKMENT':deck19 ? (deck19.tunnelT?'TUNNEL · ':'BRIDGE · ') +
     altitude20().toFixed(1) + ' m' : under19 ? 'UNDER BRIDGE' : on ? 'ROAD' : 'OFF ROAD';
   requestAnimationFrame(frame)
@@ -295,6 +300,8 @@ function engine57(o,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip
     const brake24 = m24.brake * weatherBrake25
     let acc = drift ? 0 : (throttle ? (forward < 0 ? brake24 : m24.acc) : 0) - (down ? (forward > 0 ? brake24 : Math.min(
       6, m24.acc)) : 0)
+    const damaged=carBody.critical(o)
+    if(damaged&&!o.braking)acc*=.62
     acc *= traction24 * (o.change && !o.braking ? .27 : 1)
     if (deck19) {
       const q = project19(deck19, o.x, o.y),
@@ -314,6 +321,7 @@ function engine57(o,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip
       l *= ratio
     }
     f *= Math.exp(-dt * ((throttle || down ? .014 : .21) + (!on ? (1 - m24.dirt) * .65 + (1 - sand30Grip) * 1.8 : 0)));
+    if(damaged&&f>m24.max*.55/3.6)f=Math.max(m24.max*.55/3.6,f-dt*(Math.max(0,acc)+5))
     if (o.slip25 < .04) f = clip24(f, (m24.bike||m24.horse) ? -1.2 : -Math.min(13, m24.max / 9), m24.max / 3.6);
     vx = f * Math.cos(a) - l * Math.sin(a);
     vy = f * Math.sin(a) + l * Math.cos(a);

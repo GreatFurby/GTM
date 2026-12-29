@@ -71,6 +71,10 @@ function collide(id, u, v, kind, r, now) {
       forward>impactPart.L/2+width || sideGap>impactPart.B/2+width) return
   const speed = Math.hypot(vx, vy)
   if (speed < .0001 || impactPart === player && dx * vx + dy * vy <= 0) return
+  if((impactPart===player||impactPart===player.tail||player.m.bus)&&(kind==='tree'||kind==='lamp')){
+    const D=Math.hypot(dx,dy)||1
+    carBody.damage(player,(dx*vx+dy*vy)/D,dx/D,dy/D,u,v,kind==='tree'?.48:.17,0,impactPart)
+  }
   if (kind === 'tree') {
     if (speed < 3.4) {
       treeBlocked = true;

@@ -488,7 +488,7 @@ function releaseRaster653(){
  close17=null;fineMaterials17.clear()
  for(const cache of [atlas,boundaries]){for(const t of cache.values())for(const c of [t.base,t.roads,t.canvas])if(c){c.width=1;c.height=1;}cache.clear();}
  districts.clear();industryCells65.clear();miniCache=null;
- for(const c of sprites24.values()){c.width=1;c.height=1;}sprites24.clear();
+ for(const c of sprites24.values()){c.width=1;c.height=1;}sprites24.clear();carBody.clear();
  frontagePatterns.clear();roofPatterns.clear()
  cyclePatterns67.clear();tiles.clear();industrialAsphalt64=streetAsphalt=null;concretePattern652=null;pavers40=null;
  g=screen17; c.width=c.width;world17.width=1;world17.height=1;
