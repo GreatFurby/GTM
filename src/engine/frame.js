@@ -105,6 +105,7 @@ function frame(now) {
     streetSeats.step(w,h,z,now)
     farmyards.step(dt,now)
     }
+    fuel.step(dt,high,clip24(elapsed,0,.25))
     aviation.step(dt)
     carBlast.step(dt)
     carBody.step(Math.min(.25,elapsed))
@@ -173,6 +174,7 @@ function frame(now) {
   if(!bench)airside.ground(viewW,viewH,z)
   if(!bench)farmyards.paint()
   yardPaint65(viewW,viewH,z,now,false);
+  if(!bench)fuel.paint(false)
   beachDraw40(fields, viewW, viewH, z, now);
   pedestriansDraw40(viewW, viewH, z); soccerDraw77(viewW,viewH,z); playgroundDraw79(viewW,viewH,z); boulesDraw81(viewW,viewH,z); pumpDraw89(viewW,viewH,z); eqDraw97(viewW,viewH,z);
   parkLifeDraw69(viewW,viewH,z);
@@ -208,7 +210,6 @@ function frame(now) {
   else if (depth) city(buildings, viewW, viewH, z);
   else roadside(viewW, viewH, z);
   storePaint40(viewW, viewH, z);
-  fuelPaint40(viewW, viewH, z);
   drawSignals40(viewW, viewH, z, now);
   drawHits(now, viewW, viewH, z);
   if(!bench){
@@ -241,6 +242,7 @@ function frame(now) {
     try{renderCars24(true,viewW,viewH,z);cycleDraw86(true,viewW,viewH,z);race52.cars(true)}
     finally{tubePassU=false}
   }
+  if(!bench&&!deck19)fuel.paint(true)
   if(mech)spider.draw()
   else if(!pilot&&!cab&&!belowRail)drawRoadPlayer()
   function drawRoadPlayer(){
@@ -296,6 +298,11 @@ function steer57(o,a,steer,speed,forward,traction24,dt,ground=true,canSpin=true)
   return a
 }
 function engine57(o,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip,dt,deck19){const m24=o.m
+    fuel.burn(o,Math.hypot(vx,vy),throttle||down,dt)
+    if(fuel.empty()){
+      throttle=throttle&&forward<-.1
+      down=down&&forward>.1
+    }
     o.braking = drift || down && forward > 0 || throttle && forward < 0
     const brake24 = m24.brake * weatherBrake25
     let acc = drift ? 0 : (throttle ? (forward < 0 ? brake24 : m24.acc) : 0) - (down ? (forward > 0 ? brake24 : Math.min(
@@ -309,6 +316,7 @@ function engine57(o,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip
       vx -= q.e.fx * 9.81 * slope * dt;
       vy -= q.e.fy * 9.81 * slope * dt
     }
+    if(fuel.empty()&&!o.braking)acc=0
     vx += Math.cos(a) * acc * dt;
     vy += Math.sin(a) * acc * dt;
     let f = vx * Math.cos(a) + vy * Math.sin(a),

@@ -475,6 +475,7 @@ function* sceneryV(staged,extra){
   },
   store(f){
    const X=f.X,Y=f.Y,t=f.t
+   if(t.amenity==='fuel')return false
    if(shops.some(o=>Math.hypot(X-o.q[0],Y-o.q[1])<5))return false
    const id=f.local?null:building(X,Y)?.id
    const name=String(t.brand||t.name||t.shop).replaceAll('_',' ').toUpperCase().slice(0,26)
@@ -595,7 +596,7 @@ function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
   for(const o of parkedCache73.get(key)||[]){moved74.delete(o);alarms74.delete(o)}
   parkedCache73.delete(key)
  }
- dynamicPark.clear();industryCells65.clear();fuelLayoutCache40.clear()
+ dynamicPark.clear();industryCells65.clear()
  for(const m of [playActive79,soccerActive77,playBroken80,boulesBroken81])for(const q of m.keys())if(q.west)m.delete(q)
  urban24.clear();pedHouses40.clear()
  for(const [k,n] of base40.urban){urban24.set(k,n);pedHouses40.set(k,n)}
@@ -614,7 +615,7 @@ function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
  railSpans=index(railListR.filter(f=>f.deckR))
  trackCells=V.trackCells
  surfaceWest=V.surfaceIndex
- nearStores40=index(shops);nearFuel40=index(pumps)
+ nearStores40=index(shops);fuel.include(pumps)
  nearSignalApproaches40=index(signals);nearCrossings40=index(crossings)
  cycleReady86=false;cycleBins86.clear();cycleNodes86.clear();cyclists86.length=0
  for(const r of extra)if(r.lowerT)r.fixed=true

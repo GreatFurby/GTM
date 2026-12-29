@@ -115,3 +115,10 @@ body.flying :is(#railEntry,#testingBtn53,#rBtn,#drift){display:none}
 .touch.walking15.diving #zone{display:block!important;right:39%}
 .touch.walking15.diving :is(#footPad,#steerPad56){display:none!important}
 .touch.walking15.diving #interact15{bottom:var(--b);left:auto;right:var(--r);transform:none;background:#923719;border-color:#ffc56a;color:white}
+
+#fuelGPS,#fuelFill,#fuelNotice{position:fixed;z-index:4;border-radius:12px;background:#0b3736ee;border:1px solid #85e2bf;color:#e3fff6;font:700 14px system-ui;box-shadow:0 2px 6px #0005}
+#fuelGPS{padding:6px;min-height:36px;width:36px;height:36px}
+#fuelGPS.low{background:#952814;color:white}
+#fuelFill{bottom:calc(var(--b) + 10px);left:calc(50% + min(13vh,100px));padding:12px}
+#fuelNotice{left:50%;transform:translateX(-50%);top:12%;padding:9px 14px;pointer-events:none}
+@media(max-width:850px){#fuelFill{bottom:calc(var(--b) + 26vh);left:62%;transform:translateX(-50%)}}

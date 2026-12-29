@@ -25,6 +25,7 @@ const menu = $('menu'),
   toggle = $('menuToggle');
 
 function damageMenu(){
+ fuel.menu()
  const car=streetLife.repairTarget()
  $('repairCar').disabled=!car||car.condition===100
  $('carDamage').textContent='Vehicle damage · '+(carBody.enabled?'on':'off')

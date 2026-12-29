@@ -107,6 +107,7 @@ const drivingMap = (() => {
     if(showRail)railTraffic.map(q,px,py,z,caption)
     for(const [name,[u,v]] of Object.entries(streetGPS.towns))caption(name,px(u),py(v),true)
     for(const args of labels.reverse())caption(...args,false)
+    fuel.markers(q,px,py,w,h)
     function dot(u,v,color){
       q.beginPath();q.arc(px(u),py(v),7,0,7);q.fillStyle=color;q.fill()
       q.lineWidth=2.5;q.strokeStyle='white';q.stroke()

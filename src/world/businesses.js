@@ -1,9 +1,6 @@
-// Mapped businesses; fuel pumps are visual and their locations can be reused
-// for a future refuelling interaction.
 const storeSites40=(base40.storeSites||[]).map(q=>({q,p:[[q[0],q[1]]]}));
 const fuelSites40=(base40.fuelSites||[]).map(q=>({q,p:[[q[0],q[1]]]}));
-let nearStores40=index(storeSites40),nearFuel40=index(fuelSites40);
-const fuelLayoutCache40=new Map();
+let nearStores40=index(storeSites40);
 function brandStyle40(name){
  const s=name.toUpperCase();
  if(s.includes('JUMBO'))return ['#f3d529','#1a1a1a'];
@@ -52,46 +49,5 @@ function storePaint40(w,h,z){
    const P=n*1.6;line(u+dx*P-dy*.48,v+dy*P+dx*.48,u+dx*P+dy*.48,v+dy*P-dx*.48,'#d7e5df',.1);
   }
   businessLabel40(U,V,angle,name,Math.max(3,Math.min(L*.75,Math.max(4,name.length*.52))),1.05);
- }
-}
-function fuelLayout40(site){
- const [X,Y,name,id]=site;
- if(fuelLayoutCache40.has(id))return fuelLayoutCache40.get(id);
- let best=null,dist=Infinity;
- for(const r of nearRoads(180))for(let i=1;i<r.p.length;i++){
-  const A=r.p[i-1],B=r.p[i],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(!L)continue;
-  const t=Math.max(0,Math.min(1,((X-A[0])*dx+(Y-A[1])*dy)/(L*L))),u=A[0]+dx*t,v=A[1]+dy*t,d=Math.hypot(X-u,Y-v);
-  if(d<dist){dist=d;best={u,v,dx:dx/L,dy:dy/L,w:r.w};}
- }
- if(!best)return null;
- const nx=-best.dy,ny=best.dx;
- const side=((X-best.u)*nx+(Y-best.v)*ny)>=0?1:-1;
- let chosen=null;
- search: for(const offset of [0,4,-4,8,-8,12,-12,16,-16])for(const across of [0,4,8,-4]){
-  const u=X+best.dx*offset+nx*side*across,v=Y+best.dy*offset+ny*side*across;
-  if((u-best.u)*nx*side+(v-best.v)*ny*side<best.w/2+2)continue;
-  if(obstacle24({x:u,y:v,L:5,B:3,a:Math.atan2(best.dy,best.dx)}))continue;
-  chosen={u,v,a:Math.atan2(best.dy,best.dx)};break search;
- }
- if(!chosen)return null;
- fuelLayoutCache40.set(id,chosen);return chosen;
-}
-function fuelPaint40(w,h,z){
- const rx=w/(2*z)+30,ry=h/(2*z)+30;
- for(const {q} of nearFuel40(Math.max(rx,ry)+40)){
-  const [X,Y,name]=q;if(Math.abs(X-x)>rx+20||Math.abs(Y-y)>ry+20)continue;
-  const p=fuelLayout40(q);if(!p)continue;
-  const {u,v,a}=p, c=Math.cos(a),s=Math.sin(a), [bg]=brandStyle40(name);
-  // Open pump islands: no opaque canopy hides the approach or the dispensers.
-  g.save();g.translate(u,v);g.rotate(a);
-  g.fillStyle='#b9b8ad';g.fillRect(-4,-2.5,8,5);
-  for(const n of [-2,2]){
-   g.fillStyle='#f6f5ee';g.fillRect(n-.55,-.7,1.1,1.4);
-   g.fillStyle=bg;g.fillRect(n-.55,-.7,1.1,.38);
-   g.fillStyle='#26373e';g.fillRect(n-.32,-.1,.64,.34);
-   g.strokeStyle='#333';g.lineWidth=.09;g.beginPath();g.moveTo(n+.5,-.35);g.lineTo(n+.78,.3);g.stroke();
-  }
-  g.restore();
-  businessLabel40(u-s*3.2,v+c*3.2,a,name.toUpperCase(),Math.min(8,Math.max(3,name.length*.45)),1);
  }
 }

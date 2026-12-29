@@ -76,6 +76,7 @@ function speedometer(w, h, km) {
   g.fillStyle = '#ffcf79';
   g.font = 'bold 14px sans-serif';
   g.fillText('km/h', 0, 64)
+  fuel.gauge()
   g.restore()
 }
 
@@ -83,7 +84,7 @@ function mini(w, h, roads) {
   const size = Math.min(196, h * .29, w * .32),
     half = size / 2,
     scale = size / 650
-  drivingMap.hud(size)
+  drivingMap.hud(size);fuel.hud(size)
   g.save()
   g.translate(w - half - insetX, half + insetY)
   g.beginPath();
@@ -95,6 +96,7 @@ function mini(w, h, roads) {
   g.stroke();
   g.clip()
   map17(scale);race52.mini(scale)
+  fuel.markers(g,u=>(u-x)*scale+half,v=>(v-y)*scale+half,size,size,true)
   if(pilot)flight.mini(scale)
   if(!bench)railTraffic.mini(scale)
   if(player.m.spider)spider.mini(scale)

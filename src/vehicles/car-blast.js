@@ -29,15 +29,15 @@ const carBlast=(()=>{
     const dist=Math.hypot(o.x-x,o.y-y)
     if(dist>160)return
     const level=1/(1+dist*.068)
-    shake25=Math.max(shake25,level*(tanker?24:14))
+    shake25=Math.max(shake25,level*(tanker?24:o.pumpBlast?20:14))
     boom(level)
-    if(tanker)boom(level*.5,.16)
+    if(tanker||o.pumpBlast)boom(level*.5,.16)
     const bits=Array.from({length:98},(_,i)=>{
       const a=i*2.39996,r=2+Math.random()*7
       return {dx:r*Math.cos(a),dy:r*Math.sin(a),spin:Math.random()*14-7,
         size:.55+Math.random()*.65,life:.45+Math.random()*.94}
     })
-    blasts.push({tanker,x:o.x,y:o.y,a:o.a,L:o.L,B:o.B,color:o.m.paint[o.color],bits,t:0})
+    blasts.push({tanker,pump:o.pumpBlast,x:o.x,y:o.y,a:o.a,L:o.L,B:o.B,color:o.m.paint[o.color],bits,t:0})
     if(blasts.length>8)blasts.shift()
   }
   function step(dt){
@@ -180,8 +180,9 @@ const carBlast=(()=>{
       g.save();g.translate(b.x,b.y)
       // Keep shrapnel at vehicle scale while the fuel cloud expands.
       g.save()
-      if(b.tanker){
-        g.scale(26/11,26/11)
+      if(b.tanker||b.pump){
+        const scale=(b.tanker?26:17)/11
+        g.scale(scale,scale)
         if(t<2.8)for(let j=0;j<12;j++){
           const age=t-.13-(j%4)*.068
           if(age<=0)continue
@@ -225,7 +226,7 @@ const carBlast=(()=>{
         if(i<14){
           g.save();g.translate(u,v);g.rotate(p.spin*t)
           g.scale((.64+.66*h)*p.size,(.65+.42*h)*(.36+.64*Math.abs(Math.cos(t*p.spin))))
-          if(i<3){
+          if(i<3&&!b.pump){
             g.fillStyle='#111318';g.beginPath();g.arc(0,0,.28,0,tau);g.fill()
             g.fillStyle='#9b9d98';g.beginPath();g.arc(0,0,.165,0,tau);g.fill()
             g.fillStyle='#303137'

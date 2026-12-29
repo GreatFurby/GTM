@@ -35,7 +35,7 @@ const carBody=(()=>{
   }
   function blast(origin){
     const tanker=origin.m.i===12&&origin.tail
-    const radius=tanker?26:11
+    const radius=tanker?26:origin.pumpBlast?17:11
     const targets=new Set([player,...race52.vehicles(),...streetLife.leftCars(),
       ...parkedNear74(origin.x,origin.y,tanker?52:origin.tail2?length24(origin.m)+30:origin.tail?40:30)])
     for(const o of targets){
@@ -56,7 +56,7 @@ const carBody=(()=>{
       const X=part.x+c*u-s*v,Y=part.y+s*u+c*v
       const range=Math.hypot(source.x-X,source.y-Y)
       if(range>=radius)continue
-      const loss=100*Math.min(1,(radius-range)/(tanker?18:8))**1.65
+      const loss=100*Math.min(1,(radius-range)/(tanker?18:origin.pumpBlast?12:8))**1.65
       damage(o,10,dx/(d||1),dy/(d||1),X,Y,1,loss,part)
       if(o.condition===0){
         o.fuse=Math.min(o.fuse,.85+Math.random()*1.25)
@@ -71,7 +71,7 @@ const carBody=(()=>{
       o.fuse=(o.fuse??fuseLength())-dt
       if(o.fuse<=0){
         o.destroyed=true
-        blast(o)
+        blast(o);fuel.blast(o)
         carBlast.start(o)
         if(o.tail){
           const sections=parts24(o)
@@ -495,5 +495,5 @@ const carBody=(()=>{
     }
     q.restore()
   }
-  return {eligible,critical,damage,restore,draw,repair,step,setEnabled,get enabled(){return enabled},clear:()=>cache.clear()}
+  return {blast,eligible,critical,damage,restore,draw,repair,step,setEnabled,get enabled(){return enabled},clear:()=>cache.clear()}
 })()

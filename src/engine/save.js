@@ -53,7 +53,7 @@ const driveSave=(()=>{
     const dest=race52.destination
     const gps=dest?.streetGoal?{x:dest.x,y:dest.y,name:dest.name}:null
     const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,sky:sky(),gps,foot,wrecks:carBlast.snapshot(),
-      model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot(),
+      fuel:car.fuel,model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot(),
       // A destroyed car must not explode again when resuming the road checkpoint.
       ...(!car.destroyed&&{condition:car.condition,dents:car.dents,tailDents:car.tailDents,busDents:car.busDents,fuse:car.fuse})})
     if(value===last)return
@@ -75,6 +75,7 @@ const driveSave=(()=>{
     if(!model||!Number.isInteger(q.color))return
     const road={x:q.x,y:q.y,a:q.a,player:make24(model,q.color,q.x,q.y,q.a),
       deckHeight:Number.isFinite(q.deckHeight)?q.deckHeight:null,deck19:null,bankT:null,under19:false}
+    if(Number.isFinite(q.fuel))road.player.fuel=clip24(q.fuel,0,model.fuel)
     carBody.restore(road.player,q)
     carBlast.restore(q.wrecks)
     $('load40').textContent='Resuming drive…'

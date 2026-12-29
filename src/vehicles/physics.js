@@ -165,7 +165,7 @@ function move24(dt, preTurn, blocks, fields, now) {
     if (stop) {
       race52.hit61(player)
       const normal = !deck19 && !animal && !treeBlocked && (surface25(o) || t && surface25(t) || o.tail2 && parts24(o).slice(2).map(surface25).find(Boolean))
-      if (normal) slide25(o, normal)
+      if (normal) {fuel.strike(normal);slide25(o, normal)}
       x = ox;
       y = oy;
       a = oa;

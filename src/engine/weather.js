@@ -670,6 +670,8 @@ function weatherDraw40(w, h, z, shake20, now) {
   drawRipples40(w, h, z, shake20, now)
   drawWindowLights40(w, h, z)
   drawLampLights40(w, h, z, shake20, now)
+  if(!bench&&L.nightness>.08&&fuel.sites.length&&!(pilot?.alt>100||onFoot?.dive))
+    weatherWorld40(w,h,z,shake20,now,()=>{for(const s of fuel.sites)fuelArt.lights(s,fuel.time)})
   drawVehicleLights40(w, h, z, shake20, now)
   drawSpray40(w, h, z, shake20, now)
   drawFog40(w, h, z, shake20, now)

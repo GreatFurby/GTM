@@ -33,7 +33,7 @@
   "world/clearance.js",
   "world/benches.js","world/pedestrian-stops.js","world/people-model.js","world/pedestrians.js",
   "world/beach.js",
-  "world/businesses.js",
+  "world/businesses.js","world/fuel-sites.js","world/fuel-art.js","world/fuel.js",
   "world/industry.js",
   "ui/missing-assets.js",
   "world/cemeteries.js","engine/stream.js","engine/navigation.js","ui/map.js",
