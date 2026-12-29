@@ -372,9 +372,9 @@ function populate24(radius, now) {
       let m, best = Infinity
       for (const j of fleet) {
         if (j.bus || j.bike || j.category>=5) continue
-        const wt = j.weight * (j.category === 2 ? (e.k >= 4 || houses > 12 ? 0 : e.k === 2 ? 3 : .45) : j.i >= 9 ? (motor ? 3.5 : e
+        const wt = j.weight * (j.category === 2 ? (e.k >= 4 || houses > 12 ? 0 : e.k === 2 ? 3 : .45) : j.category===1 ? (motor ? 3.5 : e
           .k === 4 ? 3 : e.k === 3 ? .8 : .14) : 1)
-        if (left && (j.i >= 9 || j.max < 150) || !wt || j.T && e.k === 1 || j.B > e.r.w * .48) continue
+        if (left && (j.category!==0 || j.max < 150) || !wt || j.T && e.k === 1 || j.B > e.r.w * .48) continue
         const z = -Math.log(rand24()) / wt;
         if (z < best) {
           best = z;

@@ -99,7 +99,7 @@ const figure15=(()=>{
     const twist=wave*(run?.076:.042),sway=wave*.025
     const chest=waist+.445,shoulder=hero?.214:l.dress?.178:.201
     const coat=!hero&&!l.dress&&style===3
-    for(const s of [-1,1]){
+    if(pose!=='drive')for(const s of [-1,1]){
       const push=wave*s,up=moving?Math.max(0,beat*s):0
       const ankle=[bike?.09+s*.155*beat:horse?-.1:sit?.4:moving?push*(run?.395:.265)-up*.105:s*.063+.025,
         s*(horse?.45:bike?.15:moving?.104:.124),
@@ -130,6 +130,10 @@ const figure15=(()=>{
       const hand=[bike?(pose==='race'?.375:.455):horse?.55:swim?s*wave*.65:elbow[0]+(run?.235:.183)-s*wave*.11,
         s*(bike?width*.445:horse?.22:swim?.64:run?.235:.276+fall*.27),
         ride?1.06:swim?1.34:run?chest-.15-s*wave*.16:waist-.095+Math.abs(wave)*.08]
+      if(pose==='drive'){
+        elbow[0]=.16;elbow[1]=s*.225;elbow[2]=chest-.17
+        hand[0]=.42;hand[1]=s*.143;hand[2]=chest-.11
+      }
       if(punch&&s<0){elbow[0]=.24;elbow[2]=chest;hand[0]=.41;hand[2]=chest+.31+wave*.09}
       bone(root,elbow,[[-.27,.018],[-.16,.076],[.06,.096],[.22,.093,hero?cream:shirt],
         [.33,.104,hero?red:shirt],[.61,.091],[.84,.078,short?skin:shirt],[1.09,.075,short?skin:shirt]],shirt)

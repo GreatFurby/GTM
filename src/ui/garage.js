@@ -21,6 +21,7 @@ function preview24() {
   q.clearRect(0, 0, 600, 240);
   q.translate(300 + z * (len - m.L) / 2, 120);
   q.scale(z, z);
+  if(m.cabrio)o.preview=true
   if(m.bike||m.horse)o.rider15=streetLife.look
   if(m.spider)spider.preview(q,o)
   else drawRig24(q, o)

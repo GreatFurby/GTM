@@ -15,7 +15,7 @@ const carBody=(()=>{
   ]
   const truck=o=>o?.m?.category===1&&o.m.i>=9&&o.m.i<=13
   const farm=o=>o?.m?.category===2&&!!farmAxles[o.m.i-14]
-  const eligible=o=>!!(o?.m?.monster||o?.m?.limousine||o?.m?.bus)||farm(o)||truck(o)||o?.m?.category===0&&!!profiles[o.m.i]
+  const eligible=o=>!!(o?.m?.cabrio||o?.m?.monster||o?.m?.limousine||o?.m?.bus)||farm(o)||truck(o)||o?.m?.category===0&&!!profiles[o.m.i]
   let enabled=true
   try{enabled=localStorage.getItem('ss-car-damage')!=='off'}catch{}
   const fuseLength=()=>30+Math.floor(Math.random()*91)
@@ -156,7 +156,7 @@ const carBody=(()=>{
   }
   function bake(o,trailer,part,dents,lastSection){
     const {m}=o,L=part.L,B=m.monster?2.24:part.B
-    const i=m.i,col=m.paint[o.color]||m.paint[0]
+    const i=m.cabrio?5:m.i,col=m.paint[o.color]||m.paint[0]
     const canvas=document.createElement('canvas'),S=80
     canvas.width=Math.ceil((L+.5)*S);canvas.height=Math.ceil((B+.55)*S)
     const q=canvas.getContext('2d')
@@ -203,7 +203,8 @@ const carBody=(()=>{
       if(dents)scars(dents,line,poly,trailer?1.18:.93,-1)
       return canvas
     }
-    const [rear,back,front,screen,H,tail,nose,roof]=m.limousine?
+    const [rear,back,front,screen,H,tail,nose,roof]=m.cabrio?
+      [-.6,-.46,.22,.46,1.26,.78,.7,.675]:m.limousine?
       [-.82,-.68,.54,.71,1.53,.81,.73,.695]:m.monster?
       [-.32,-.245,.19,.39,2.1,.81,.76,.69]:profiles[i]
     // Longitudinal stations form the fenders, belt line, glasshouse and crown.
@@ -278,10 +279,13 @@ const carBody=(()=>{
       line([[screen+.015,s*.70],[.77,s*.56],[.926,s*nose*.75]],'#10172073',.014)
       line([[screen+.025,s*.67],[.765,s*.54],[.908,s*nose*.72]],'#ffffff47',.018)
     }
+    if(m.cabrio)cabrioInterior({q,L,B,poly,rect,line,fade,paint})
+    else{
     const roofStart=i===8?-.93:back
     poly([[roofStart,-roof+.07],[roofStart+.045,-roof],[front-.055,-roof],[front,-roof+.082],
       [front,roof-.082],[front-.055,roof],[roofStart+.045,roof],[roofStart,roof-.07]],top,paint(.53),.025)
     line([[roofStart+.043,-roof+.054],[front-.046,-roof+.054]],'#ffffff80',.022)
+    }
     if(i===0||i===4||i===6){
       const a=back+.08,b=front-.04
       poly([[a,-.54],[b,-.56],[b,.56],[a,.54]],window,dark,.035)
@@ -454,6 +458,7 @@ const carBody=(()=>{
       q.fillStyle='#13171b';q.fillRect(-.345,-.133,.69,.266);q.restore()
     }
     q.drawImage(sprite,-sprite.width/160,-sprite.height/160,sprite.width/80,sprite.height/80)
+    if(o.m.cabrio)cabrioDriver(q,o)
     if(o.m.i===14&&(o===player||cars24.includes(o))){
       q.save();q.translate(-.65,0);figure15(q,streetLife.riderLook(o),0,'horse',0);q.restore()
     }
