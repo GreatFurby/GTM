@@ -15,7 +15,7 @@ const carBody=(()=>{
   ]
   const truck=o=>o?.m?.category===1&&o.m.i>=9&&o.m.i<=13
   const farm=o=>o?.m?.category===2&&!!farmAxles[o.m.i-14]
-  const eligible=o=>!!(o?.m?.cabrio||o?.m?.monster||o?.m?.limousine||o?.m?.bus)||farm(o)||truck(o)||o?.m?.category===0&&!!profiles[o.m.i]
+  const eligible=o=>!!(o?.m?.taxi||o?.m?.cabrio||o?.m?.monster||o?.m?.limousine||o?.m?.bus)||farm(o)||truck(o)||o?.m?.category===0&&!!profiles[o.m.i]
   let enabled=true
   try{enabled=localStorage.getItem('ss-car-damage')!=='off'}catch{}
   const fuseLength=()=>30+Math.floor(Math.random()*91)
@@ -160,7 +160,7 @@ const carBody=(()=>{
   }
   function bake(o,trailer,part,dents,lastSection){
     const {m}=o,L=part.L,B=m.monster?2.24:part.B
-    const i=m.cabrio?5:m.i,col=m.paint[o.color]||m.paint[0]
+    const i=m.taxi?2:m.cabrio?5:m.i,col=m.paint[o.color]||m.paint[0]
     const canvas=document.createElement('canvas'),S=80
     canvas.width=Math.ceil((L+.5)*S);canvas.height=Math.ceil((B+.55)*S)
     const q=canvas.getContext('2d')
@@ -191,6 +191,11 @@ const carBody=(()=>{
       const gradient=q.createLinearGradient(...pt(...start),...pt(...end))
       colors.forEach((c,j)=>gradient.addColorStop(j/(colors.length-1),c))
       return gradient
+    }
+    if(m.taxi&&taxiBody.complete&&taxiBody.naturalWidth){
+      paintTaxiBody(q,L,B,dents,warp)
+      if(dents)scars(dents,line,poly,.42,-.65)
+      return canvas
     }
     if(m.bus){
       busPanels({q,m,L,B,front:!trailer,rear:lastSection,paint,rect,poly,line,fade,dents})

@@ -89,14 +89,14 @@ function ink(ctx, m) {
   ctx.lineWidth = m.p.bikeWidth || (m.id === 10 ? .59 : 1.04)
   ctx.globalAlpha = .35 + .095 * m.level
   ctx.beginPath()
-  for (const s of (m.p.bikeWidth ? [0] : [-m.p.track, m.p.track])) {
+  for (const s of (m.p.bikeWidth ? [0] : m.side ? [m.side*m.p.track] : [-m.p.track, m.p.track])) {
     ctx.moveTo(m.p.x - s * Math.sin(m.p.a), m.p.y + s * Math.cos(m.p.a))
     ctx.lineTo(m.u - s * Math.sin(m.a), m.v + s * Math.cos(m.a))
   }
   ctx.stroke()
 }
 
-function recordPath(p, q) {
+function recordPath(p, q, side=0, id=q.id) {
   if (deck19) {
     const marks = deck19.skids
     marks.set(Math.round(q.x * 2) * 40000 + Math.round(q.y * 2), {
@@ -112,7 +112,7 @@ function recordPath(p, q) {
   }
   const b = patchAt(q.x, q.y),
     slot = (Math.floor(q.x * 1.5) * 30000 + Math.floor(q.y * 1.5)) * 8 + ((Math.round(q.a * 8 / Math.PI) % 8 + 8) % 8)
-  const trailSlot = slot * 2 + (p.bikeWidth ? 1 : 0)
+  const trailSlot = slot * 4 + (p.bikeWidth ? 1 : side<0 ? 2 : side>0 ? 3 : 0)
   let m = b.lines.get(trailSlot)
   if (m && m.level >= 4) return
   if (m) {
@@ -125,7 +125,7 @@ function recordPath(p, q) {
     u: q.x,
     v: q.y,
     a: q.a,
-    id: q.id,
+    id, side,
     level: 1
   }
   b.lines.set(trailSlot, m);

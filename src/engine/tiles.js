@@ -185,9 +185,11 @@ function baseCell17(i,j){
   airports.ground()
 }
 function edgeCell17(){
-  local17(57, 57, o => fences(o, 57, 57, 0))
+  const sections=[]
+  local17(57, 57, o => fences(o, 57, 57, 0, sections))
   for (const f of nearFields(58))
-    if (f.l < x + 58 && f.r > x - 58 && f.t < y + 58 && f.b > y - 58) fences(f, 58, 58, 0)
+    if (f.l < x + 58 && f.r > x - 58 && f.t < y + 58 && f.b > y - 58) fences(f, 58, 58, 0, sections)
+  return sections
 }
 function roadCell17(tile,i,j,d){
   const rs = nearRoads(85).filter(q => !q.fixed && q.l17 < x + 85 && q.r17 > x - 85 && q.t17 < y + 85 && q.b17 > y -
@@ -238,7 +240,7 @@ function closeGround17(z){
   }
   closePaint17=true
   try{
-    layer(base,(i,j)=>{baseCell17(i,j);edgeCell17()})
+    layer(base,baseCell17)
     layer(roads,()=>roadCell17())
   }finally{g=main;x=X;y=Y;closePaint17=false}
   return close17={base,roads,cx,cy,u,v,diameter,d,size,revision}
@@ -289,9 +291,15 @@ function render17(fields, w, h, z) {
       }
       tile.dirty = false
     }
-    if (edge.dirty) {
-      edge.canvas = raster17(edge.canvas, i, j, 3)
-      edgeCell17()
+    if (edge.dirty || edge.direct!==roadView) {
+      edge.direct=roadView
+      const sections=edgeCell17()
+      if(roadView)edge.sections=sections
+      else{
+        edge.sections=null
+        edge.canvas = raster17(edge.canvas, i, j, 3)
+        boundaryArt17.draw(sections)
+      }
       edge.dirty = false
     }
     if (visible) list.push({
@@ -331,7 +339,14 @@ function render17(fields, w, h, z) {
     }
     of list) {
     stamp17(tile.base, i, j, d, z, w, h);
-    stamp17(edge.canvas, i, j, 3, z, w, h)
+    if(!roadView)stamp17(edge.canvas, i, j, 3, z, w, h)
+  }
+  if(roadView){
+    // Neighbouring cells overlap to include rails crossing a tile boundary.
+    const visible=new Set()
+    for(const {edge} of list)for(const q of edge.sections)
+      if(Math.abs(q.u-X)<=rx+7&&Math.abs(q.v-Y)<=ry+7)visible.add(q)
+    boundaryArt17.draw(visible,z)
   }
   if (!bench)
     for (const m of patchesInView(rx + 12, ry + 12))

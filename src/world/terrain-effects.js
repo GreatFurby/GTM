@@ -87,7 +87,7 @@ function sound13(water) {
   src.stop(end)
 }
 
-function fences(f, rx, ry, pass = 1) {
+function fences(f, rx, ry, pass = 1, sections) {
   if (f.id !== 6 && f.id !== 7) return
   if (!f.rails) {
     f.rails = []
@@ -158,21 +158,32 @@ function fences(f, rx, ry, pass = 1) {
       }
       continue
     }
-    if (q.hedge) {
-      line(u + .44, v + .55, u + dx + .44, v + dy + .55, '#26382766', 1.22)
-      line(u, v, u + dx, v + dy, '#315536', 1.18);
-      line(u - .15, v - .17, u + dx - .15, v + dy - .17, '#638c3c', .76)
-      for (let m = 0; m < 5; m++) disc(u + dx * m / 5 - .22, v + dy * m / 5 - .22, .23, m % 2 ? '#729742' : '#83a448')
-      continue
-    }
-    line(u + .8, v + .95, u + dx + .8, v + dy + .95, '#20201755', .42)
-    line(u, v, u + dx, v + dy, '#55351e', .44);
-    line(u, v - .1, u + dx, v + dy - .1, '#d3a268', .19)
-    for (const i of [0, 1]) {
-      disc(u + i * dx, v + i * dy, .31, '#543422');
-      disc(u + i * dx - .05, v + i * dy - .07, .19, '#ebc48a')
+    if(pass===0)sections.push(q)
+  }
+}
+
+// Match the round-ended asphalt and individual sidewalk strokes in roads17.
+// A fixed verge would also turn grass beside rural roads into asphalt.
+function onStroke13(x,y,dx,dy,radius){
+  const t=clip24((x*dx+y*dy)/(dx*dx+dy*dy||1),0,1)
+  return (x-t*dx)**2+(y-t*dy)**2<=radius*radius
+}
+function pavedTire13(u,v,roads){
+  if(bankT||deck19)return true
+  for(const r of roads){
+    const half=r.w/2
+    for(let i=1;i<r.p.length;i++){
+      const [X,Y]=r.p[i-1],[U,V]=r.p[i]
+      const dx=U-X,dy=V-Y
+      if(onStroke13(u-X,v-Y,dx,dy,half+.35))return true
+      if(half<3||half>5||!onStroke13(u-X,v-Y,dx,dy,half+2.1))continue
+      for(const [x0,y0,x1,y1,n,m,width] of walk28(r,i,X,Y,U,V)){
+        const offset=half+width/2
+        if(onStroke13(u-x0-n*offset,v-y0-m*offset,x1-x0,y1-y0,width/2+.07))return true
+      }
     }
   }
+  return paved652(u,v)||stream99.parkingAt(u,v)
 }
 
 function terrainStep(now, roads, fields) {
@@ -253,12 +264,17 @@ function terrainStep(now, roads, fields) {
     const back = dry.find(p => p[3] && Math.hypot(x - p[0], y - p[1]) >= 9)
     if (back) safeRoad = back
   }
+  if(player.fall82||speed<.5){prevTrail=null;return}
   const arenaSand = eq97.some(f => x >= f.b[0] && x <= f.b[2] && y >= f.b[1] && y <= f.b[3] && eqInside97(f.p,x,y));
   const id = ground?.id
   const bikeDust = !!(player.m.bike||player.m.horse&&!player.m.carriage), dustScale = bikeDust ? (player.m.dirt >= .8 ? .36 : .25) : 1
-  if (!road && !water && !player.fall82 && speed > 1.3 && (!clouds.length || now - clouds[clouds.length - 1].now >= (bikeDust ? 125 : 45))) {
+  const track=bikeDust?0:player.B*.41
+  const left=pavedTire13(x+track*Math.sin(a),y-track*Math.cos(a),roads)
+  const right=track?pavedTire13(x-track*Math.sin(a),y+track*Math.cos(a),roads):left
+  if ((!left||!right) && !water && speed > 1.3 && (!clouds.length || now - clouds[clouds.length - 1].now >= (bikeDust ? 125 : 45))) {
     const back = player.L * (bikeDust ? .46 : .32) * (vx * Math.cos(a) + vy * Math.sin(a) >= 0 ? 1 : -1)
     for (const side of (bikeDust ? [0] : [-1, 1])) {
+      if(side>0?right:left)continue
       const n = rnd(now + side),
         power = Math.min(1, speed / 17) * (1 - Math.min(.9, weatherWet25))
       clouds.push({
@@ -274,24 +290,32 @@ function terrainStep(now, roads, fields) {
       })
     }
   }
-  const skid = road && (player.slip25 > .12 || held('drift') || keys[' ']) && speed > 7
-  if (player.fall82 || (road && !skid) || speed < .5) {
+  const skid = (player.slip25 > .12 || held('drift') || keys[' ']) && speed > 7
+  if (left && right && !skid) {
     prevTrail = null;
     return
   }
-  const surface = skid ? 10 : arenaSand ? 11 : ground?.color === '#dbc38e' ? 9 : id >= 0 && id <= 7 ? id : ground?.color === '#49683d' ? 8 : 6
+  const soil = arenaSand ? 11 : ground?.color === '#dbc38e' ? 9 : id >= 0 && id <= 7 ? id : ground?.color === '#49683d' ? 8 : 6
+  const pavement=skid?10:null
   if (prevTrail && Math.hypot(prevTrail.x - x, prevTrail.y - y) < .75) return
   const pt = {
     x,
     y,
     a,
-    track: bikeDust ? 0 : player.B * .41,
+    track,
     bikeWidth: bikeDust ? (player.m.dirt >= .95 ? .13 : player.m.dirt >= .8 ? .10 : player.m.dirt >= .5 ? .075 : .045) : 0,
-    id: surface,
+    id:left? pavement:soil,
+    right:right? pavement:soil,
     deck: deck19
   }
   if(player.m.horse&&!player.m.carriage){prevTrail=null;return}
-  if (prevTrail && prevTrail.deck === deck19 && prevTrail.id === surface && prevTrail.bikeWidth === pt.bikeWidth && Math.hypot(prevTrail.x - x, prevTrail.y - y) < 5)
-    recordPath(prevTrail, pt)
+  if (prevTrail && prevTrail.deck === deck19 && prevTrail.bikeWidth === pt.bikeWidth && Math.hypot(prevTrail.x - x, prevTrail.y - y) < 5){
+    const l=prevTrail.id===pt.id?pt.id:null,r=prevTrail.right===pt.right?pt.right:null
+    if(l!==null&&l===r)recordPath(prevTrail,pt)
+    else{
+      if(l!==null)recordPath(prevTrail,pt,-1,l)
+      if(r!==null)recordPath(prevTrail,pt,1,r)
+    }
+  }
   prevTrail = pt
 }

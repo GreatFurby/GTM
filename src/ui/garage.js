@@ -32,7 +32,7 @@ function preview24() {
   $('msg24').textContent = ''
   if(m.spider)$('stats24').innerHTML='<b>Spidermech · '+m.max+' km/h</b> · 120 m tall · 240 m stance<br>Turn in place · Space to anchor · G to slam<br>Leaving the mech restores the neighbourhood.'
   paint24.replaceChildren()
-  if (m.club) return
+  if (m.club || m.taxi) return
   m.paint.forEach((v, i) => {
     const b = document.createElement('button');
     const flames=m.monster&&i===m.paint.length-1;

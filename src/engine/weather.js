@@ -477,7 +477,7 @@ function drawLampLights40(w, h, z, shake20, now) {
     g.globalCompositeOperation = 'lighter'
     for (const prop of list) {
       const [[u, v], r, t] = prop
-      if (r) continue
+      if (r || (!bench && debris.has(prop))) continue
       if (u < cam.x - rx - 26 || u > cam.x + rx + 26 || v < cam.y - ry - 26 || v > cam.y + ry + 26) continue
       let hx = u + 1.9 * Math.cos(t),
         hy = v + 1.9 * Math.sin(t)

@@ -325,7 +325,7 @@ function* sceneryV(staged,extra){
  const urban24=new Map(base40.urban),pedHouses40=new Map(base40.urban),signalBins40=new Map(),shrubGrid69=new Map(),graveV=new Map(),cyclePaths86=[],playground79=[],eq97=[],soccer77=[],boules81=[],junctionV=base40.mappedJunctions.slice(0,initial.get(base40.mappedJunctions)),dynamicPark=new Set(),parkedCells73={},cratesV=[]
  restoreWest(lanes,baseLanesWest);restoreWest(clearGrid28,baseClearWest)
  for(let i=0;i<extra.length;i+=64){yield;streetLotsWest(extra.slice(i,i+64).filter(r=>!r.lowerT),lanes)}
- for(const r of extra){if(!(++workV%64))yield;if(!r.lowerT)register28(r.p,r.w*.5,false,clearGrid28)}
+ for(const r of extra){if(!(++workV%64))yield;if(!r.lowerT)register28(r.p,r.w*.5,false,clearGrid28,groundStreet28(r))}
  for(const w of waterways.slice(S))register28(w.p,w.w*.5,true,clearGrid28)
  for(const r of extra){
  if(!(++workV%32))yield;
@@ -546,7 +546,7 @@ function* sceneryV(staged,extra){
     parkedCells73[key].push([X,Y,a+(rnd(X)>.5?Math.PI:0),rnd(Y)>.6?1:0,F(rnd(X+Y)*5)])
    }
    if(!bays.length)return false
-   tools.decorate(f,g=>{
+   tools.decorate({...f,parkingLot:true},g=>{
     g.fillStyle=asphalt64();g.fill('evenodd');g.clip('evenodd')
     g.lineWidth=.11;g.strokeStyle='#e7e4d6'
     for(const [x,y,a] of bays){g.save();g.translate(x,y);g.rotate(a);g.strokeRect(-2.45,-1.35,4.9,2.7);g.restore()}
@@ -1501,6 +1501,9 @@ function shapeQ(o){
  return o
 }
 function patchesQ(u,v){return cellsQ.get(F(u/100)*4096+F(v/100))||[]}
+function parkingAt(u,v){
+ return surfaceWest(8).some(f=>f.parkingLot&&u>=f.l&&u<=f.r&&v>=f.u&&v<=f.b&&f.contains(u,v))
+}
 function pavedQ(u,v){
  for(const o of patchesQ(u,v)){
   if(Math.abs(o.X-u)>33||Math.abs(o.Y-v)>33)continue
@@ -1574,7 +1577,7 @@ function sampleV(ok){
  framesV=0;sinceV=now
 }
 
-return {get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
+return {parkingAt,get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
  let name='',best=Infinity
  for(const [n,[a,b]] of Object.entries(towns)){const r=(a-u)**2+(b-v)**2;if(r<best){best=r;name=n}}
  return name

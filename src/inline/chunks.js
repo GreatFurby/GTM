@@ -79,7 +79,7 @@ function ready40() {
     const tile = resident40.get(k)
     for (const [id, p, code, seed] of tile.b) {
       if (blocks.has(id)) continue
-      const shape = active40.get(id) || p
+      const shape = active40.get(id) || trimFrontage28(p)
       shape.code = code;
       shape.roof = id % 4;
       shape.uid = id
