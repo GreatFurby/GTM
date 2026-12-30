@@ -637,14 +637,15 @@ function city(items, w, h, z) {
     if (Math.abs(x - u) > rx + 15 || Math.abs(y - v) > ry + 15) continue
     const H = r ? 3 + r * 1.7 : 6.4
     line(u, v, u + H * sunShadow28.x, v + H * sunShadow28.y, '#13213766', r ? .46 : .24)
-    if (r) disc(u + H * sunShadow28.x, v + H * sunShadow28.y, r * 1.12, '#13213760')
+    const crown=r?canopy29.tree(u,v):null
+    if(r)canopy29.draw(u+H*sunShadow28.x,v+H*sunShadow28.y,r,crown,true)
     layers.push({
       u,
       v,
       r,
       t,
       H,
-      park: prop[3],
+      crown,
       d: Math.hypot(u - x, v - y)
     })
   }
@@ -671,31 +672,11 @@ function city(items, w, h, z) {
     }
     const U = u + (u - x) * k,
       V = v + (v - y) * k
-    if (d > 145 && r && !item.park) {
-      line(u, v, U, V, '#563c28', .76);
-      disc(U, V, r * 1.08, '#244d32');
-      disc(U - .23, V - .25, r * .87, '#518341');
-      disc(U - .51, V - .59, r * .53, '#79a751');
-      continue
-    }
     if (r) {
       line(u, v, U, V, '#563c28', .76)
-      g.save();
+      g.save()
       g.globalAlpha = Math.min(1, .32 + Math.max(0, d - r - 1) * .25)
-      if (item.park) {
-        crown29(U, V, r, t);
-        g.restore();
-        continue
-      }
-      disc(U, V, r * 1.08, '#193f32')
-      for (let i = 0; i < 6; i++) {
-        const angle = t + i * 1.047,
-          dx = Math.cos(angle),
-          dy = Math.sin(angle)
-        disc(U + r * .49 * dx, V + r * .49 * dy, r * .56, dx + dy < 0 ? '#508442' : '#2e643a')
-      }
-      disc(U - r * .13, V - r * .18, r * .68, '#679949')
-      disc(U - r * .32, V - r * .39, r * .34, '#95b952');
+      canopy29.draw(U,V,r,item.crown)
       g.restore()
     } else {
       disc(u, v, .44, '#29343b');

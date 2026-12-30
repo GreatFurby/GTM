@@ -170,7 +170,7 @@ function hit17(fields) {
       const [
         [u, v], r
       ] = obj
-      if (Math.abs(x - u) < 9 && Math.abs(y - v) < 9) collide(obj, u, v, 'tree', r, tick13)
+      if (Math.abs(x - u) < 9 && Math.abs(y - v) < 9) collide(obj, u, v, 'tree', r, tick13,true)
     }
   })
   for (const f of fields)

@@ -59,7 +59,7 @@ function crash(kind, speed) {
   }
 }
 
-function collide(id, u, v, kind, r, now) {
+function collide(id, u, v, kind, r, now, willowTree=false) {
   if (debris.has(id)) return
   const dx = u - x,
     dy = v - y,
@@ -103,7 +103,7 @@ function collide(id, u, v, kind, r, now) {
     now,
     speed,
     angle,
-    tint: kind==='shrub' ? id[2] : 0
+    tint: kind==='shrub' ? id[2] : willowTree ? 3 : canopy29.tree(u,v)
   }, u, v)
   crash(kind, speed)
 }
@@ -121,7 +121,7 @@ function impacts(now, fields) {
     collide(q,q[0][0],q[0][1],'shrub',q[1],now)
   for (const f of nearWater(10))
     for (const q of f.bank) {
-      if (q[2] && Math.abs(q[0] - x) < 9 && Math.abs(q[1] - y) < 9) collide(q, q[0], q[1], 'tree', 2.7, now)
+      if (q[2] && Math.abs(q[0] - x) < 9 && Math.abs(q[1] - y) < 9) collide(q, q[0], q[1], 'tree', 2.7, now,true)
     }
   for (let i = Math.floor((x - 6) / 29); i <= Math.floor((x + 6) / 29); i++)
     for (let j = Math.floor((y - 6) / 24); j <= Math.floor((y + 6) / 24); j++) {
@@ -160,7 +160,7 @@ function drawHits(now, w, h, z) {
       const hop=Math.abs(Math.sin(p*15))*r*.37*(1-p),side=r*.42*Math.sin(p*4)
       // Exposed root ball remains at the original ground position.
       disc(0,0,r*.39,'#746448');disc(-.12,.06,r*.2,'#947c53')
-      disc(dist+.25,side+.35,r*.93,'#182c2255')
+      canopy29.draw(dist+.25,side+.35,r*.95,canopy29.bush(tint||0),true)
       shrubCrown69(dist,side-hop,r*.95,tint||0,dist/Math.max(.3,r))
       if(p<.45) for(let j=0;j<5;j++)disc(dist*.35+Math.cos(j*2.4)*r*p*5,Math.sin(j*2.4)*r*p*4,.10*(1-p),'#7a9e49')
     } else if (!tree && !lamp) {
@@ -185,11 +185,9 @@ function drawHits(now, w, h, z) {
       line(0, -.08, U, V - .08, tree ? '#976b42' : '#bdcbcb', tree ? .28 : .16)
       if (tree) {
         disc(0, 0, .49, '#bd935c')
-        disc(U + .35, V + .45, r * 1.13, '#152c2466')
-        for (let j = 0; j < 7; j++) {
-          const m = j * 2.4
-          disc(U + r * .6 * Math.cos(m), V + r * .55 * Math.sin(m), r * .62, ['#284b31', '#477537', '#729948'][j % 3])
-        }
+        const crown=tint??canopy29.tree(u,v)
+        canopy29.draw(U+.35,V+.45,r,crown,true)
+        canopy29.draw(U,V,r,crown)
       } else {
         line(U, V, U, V + 1.6, '#465055', .35);
         disc(U, V + 1.6, .47, '#30363c');

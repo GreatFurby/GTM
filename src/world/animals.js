@@ -281,39 +281,12 @@ function bale(u, v) {
   g.stroke();
   g.restore()
 }
-const leaves17 = []
-
 function willow(u, v, lens) {
   const a = u + (u - x) * 4 / lens,
     b = v + (v - y) * 4 / lens
-  disc(u + 2.7, v + 3.4, 2.13, '#172a2455')
-  line(u, v, a, b, '#48382c', .84);
-  disc(a, b, .72, '#564133')
-  const id = Math.floor(Math.abs(u) * 10) % 12
-  if (!leaves17[id]) {
-    const target = g,
-      leaf = document.createElement('canvas');
-    leaf.width = leaf.height = 52
-    g = leaf.getContext('2d');
-    g.setTransform(10, 0, 0, 10, 26, 26);
-    {
-      const u = id * .54,
-        a = 0,
-        b = 0
-      for (let j = 0; j < 7; j++) {
-        const m = j * 6.283 / 7 + u,
-          n = a + Math.cos(m) * 1.48,
-          o = b + Math.sin(m) * 1.48
-        line(a, b, n, o, '#644e36', .25)
-        disc(n, o, .97, j % 2 ? '#496d40' : '#698947');
-        disc(n - .24, o - .32, .58, '#9cb65b')
-      }
-      disc(a - .27, b - .3, 1.12, '#789b4c')
-    }
-    g = target;
-    leaves17[id] = leaf
-  }
-  g.drawImage(leaves17[id], a - 2.6, b - 2.6, 5.2, 5.2)
+  canopy29.draw(u+2.7,v+3.4,2.25,3,true)
+  line(u, v, a, b, '#48382c', .84)
+  canopy29.draw(a,b,2.25,3)
 }
 
 function extendPastures99(group){for (const f of group) {

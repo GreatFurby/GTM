@@ -39,37 +39,52 @@ const nearLow29 = index(base40.low.map(q => {
   q.p = [q[0]];
   return q
 }))
-const crowns29 = new Map()
-
-function crown29(u, v, r, t) {
-  const key = Math.floor(t * 24) % 25
-  let sprite = crowns29.get(key)
-  if (!sprite) {
-    sprite = document.createElement('canvas');
-    sprite.width = sprite.height = 72
-    const q = sprite.getContext('2d')
-    q.translate(36, 36);
-    q.scale(32, 32)
-    const dot = (x, y, r, c) => {
-      q.fillStyle = c;
-      q.beginPath();
-      q.arc(x, y, r, 0, 7);
-      q.fill()
-    }
-    dot(0, 0, 1.08, '#193f32')
-    for (let j = 0; j < 6; j++) {
-      const a = key / 24 + j * Math.PI / 3,
-        dx = Math.cos(a),
-        dy = Math.sin(a)
-      dot(.49 * dx, .49 * dy, .56, dx + dy < 0 ? '#508442' : '#2e643a')
-    }
-    dot(-.13, -.18, .68, '#679949')
-    dot(-.32, -.39, .34, '#95b952')
-    crowns29.set(key, sprite)
+// Each texture level contains the same nine crowns. Downsample once so dense
+// parks don't have to filter hundreds of full-size images on every frame.
+const canopy29=(()=>{
+  const sheet=new Image(),levels=[],shadows=[]
+  function atlas(size,source){
+    const c=document.createElement('canvas')
+    c.width=c.height=size*3
+    const q=c.getContext('2d')
+    q.imageSmoothingQuality='high'
+    q.drawImage(source,0,0,c.width,c.height)
+    return c
   }
-  const s = r * 1.125
-  g.drawImage(sprite, u - s, v - s, s * 2, s * 2)
-}
+  sheet.onload=()=>{
+    const full=atlas(384,sheet),q=full.getContext('2d')
+    // Feather the tips where neighbouring crowns meet on the sheet.
+    q.globalCompositeOperation='destination-in'
+    for(let i=0;i<9;i++){
+      const x=i%3*384,y=Math.floor(i/3)*384
+      const mask=q.createRadialGradient(x+192,y+192,168,x+192,y+192,192)
+      mask.addColorStop(0,'black');mask.addColorStop(1,'transparent')
+      q.save();q.beginPath();q.rect(x,y,384,384);q.clip()
+      q.fillStyle=mask;q.fillRect(x,y,384,384);q.restore()
+    }
+    levels.push(full)
+    for(const size of [192,96,48,24,12])levels.push(atlas(size,levels.at(-1)))
+    // Reuse the silhouette for shadows instead of solid circles.
+    const shade=atlas(96,levels[2]),ctx=shade.getContext('2d')
+    ctx.globalCompositeOperation='source-in';ctx.fillStyle='#101e2b68'
+    ctx.fillRect(0,0,shade.width,shade.height)
+    shadows.push(shade)
+    for(const size of [48,24,12])shadows.push(atlas(size,shadows.at(-1)))
+  }
+  sheet.src='data:image/webp;base64,@@asset:foliage.webp@@'
+  function draw(u,v,r,id,shadow=false){
+    const images=shadow?shadows:levels
+    if(!images.length){disc(u,v,r,shadow?'#13213755':'#497b3b');return}
+    const radius=r*1.14,pixels=radius*2*zoom
+    let level=0
+    while(level+1<images.length&&images[level+1].width/3>=pixels)level++
+    const image=images[level],size=image.width/3
+    g.drawImage(image,id%3*size,Math.floor(id/3)*size,size,size,u-radius,v-radius,radius*2,radius*2)
+  }
+  const trees=[0,1,2,4,5]
+  return {draw,tree:(u,v)=>trees[Math.floor(rnd(u*31+v*17)*trees.length)],
+    bush:t=>6+Math.floor(rnd(t*71)*3)}
+})()
 
 // A small fixed grid keeps physical shrubs cheap to query even inside large parks.
 const shrubGrid69=new Map()
@@ -88,12 +103,7 @@ function shrubsNear69(u,v,r){
 }
 function shrubCrown69(u,v,r,t,rot=0){
   g.save();g.translate(u,v);g.rotate(rot)
-  crown29(0,0,r,t)
-  // Fine foliage highlights give the ball of leaves a little depth.
-  for(let j=0;j<7;j++){
-    const a=t+j*2.399, d=r*(.22+.48*rnd(j+t*59))
-    disc(Math.cos(a)*d,Math.sin(a)*d,r*(.09+.07*rnd(j+18+t)),j%2?'#b4cc6b88':'#234f315e')
-  }
+  canopy29.draw(0,0,r,canopy29.bush(t))
   g.restore()
 }
 function shrubsDraw69(w,h,z){
@@ -102,7 +112,7 @@ function shrubsDraw69(w,h,z){
    const [[u,v],r,t]=q
    if(Math.abs(u-x)>rx || Math.abs(v-y)>ry || !bench&&debris.has(q))continue
    const H=.6+r*.78,k=depth?H/lens:0,U=u+(u-x)*k,V=v+(v-y)*k
-   disc(u+H*sunShadow28.x,v+H*sunShadow28.y,r*.99,'#13213755')
+   canopy29.draw(u+H*sunShadow28.x,v+H*sunShadow28.y,r,canopy29.bush(t),true)
    disc(u,v,r*.69,'#385331')
    line(u,v,U,V,'#68543a',Math.max(.12,r*.31))
    shrubCrown69(U,V,r,t)
@@ -137,12 +147,9 @@ function roadside(w, h, z) {
     ] = prop
     if (Math.abs(x - u) > rx || Math.abs(y - v) > ry) continue
     if (r) {
-      disc(u + 1.9, v + 2.4, r, '#17201460')
-      disc(u, v, r, '#204631')
-      disc(u - r * .23, v + r * .16, r * .72, '#336136')
-      disc(u + r * .26, v - r * .22, r * .65, '#497b3b')
-      disc(u - r * .31, v - r * .36, r * .53, '#699541')
-      disc(u - r * .46, v - r * .51, r * .22, '#95b858')
+      const id=canopy29.tree(u,v)
+      canopy29.draw(u+1.9,v+2.4,r,id,true)
+      canopy29.draw(u,v,r,id)
     } else {
       g.save();
       g.translate(u, v)
