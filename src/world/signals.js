@@ -85,29 +85,44 @@ function drawSignals40(w,h,z,now) {
   g.restore();
  }
 }
+// Geometry stays fixed until the streamed signal bins are replaced.
+// Weak keys allow discarded road segments to leave the cache.
+let approachesByEdge40=new WeakMap()
+function approaches40(e){
+ const cached=approachesByEdge40.get(e)
+ if(cached)return cached
+ const matches=[]
+ const steps=Math.max(1,Math.ceil(e.L/70)), seen=new Set();
+ for(let i=0;i<=steps;i++) {
+  const d=e.L*i/steps, bx=Math.floor((e.X+e.c*d)/100), by=Math.floor((e.Y+e.s*d)/100);
+  for(let xx=bx-1;xx<=bx+1;xx++)for(let yy=by-1;yy<=by+1;yy++)for(const item of signalBins40.get(xx+','+yy)||[]) {
+   if(seen.has(item))continue;seen.add(item);
+   const [,,a,w,jid,axis]=item.q, X=item.stopX, Y=item.stopY;
+   if(e.c*Math.cos(a)+e.s*Math.sin(a)>-.75)continue;
+   const along=(X-e.X)*e.c+(Y-e.Y)*e.s, lateral=Math.abs((X-e.X)*e.s-(Y-e.Y)*e.c);
+   if(along < 0 || along>e.L || lateral>Math.max(4,w*.6))continue;
+   matches.push({along,jid,axis})
+  }
+ }
+ approachesByEdge40.set(e,matches)
+ return matches
+}
+
 // Limit the desired speed for a red approach ahead on the planned route.
 function signalSpeed40(o,now) {
  let dist=-o.d, result=railTraffic.speedLimit(o);
  for(const e of o.route) {
   if(dist>100)break;
-  if(e.r?.lowerT){dist+=e.L;continue}
-  const steps=Math.max(1,Math.ceil(e.L/70)), seen=new Set();
-  for(let i=0;i<=steps;i++) {
-   const d=e.L*i/steps, bx=Math.floor((e.X+e.c*d)/100), by=Math.floor((e.Y+e.s*d)/100);
-   for(let xx=bx-1;xx<=bx+1;xx++)for(let yy=by-1;yy<=by+1;yy++)for(const item of signalBins40.get(xx+','+yy)||[]) {
-    if(seen.has(item))continue;seen.add(item);
-    const [,,a,w,jid,axis]=item.q, X=item.stopX, Y=item.stopY;
-    if(e.c*Math.cos(a)+e.s*Math.sin(a)>-.75)continue;
-    const along=(X-e.X)*e.c+(Y-e.Y)*e.s, lateral=Math.abs((X-e.X)*e.s-(Y-e.Y)*e.c);
-    if(along < 0 || along>e.L || lateral>Math.max(4,w*.6))continue;
-    const ahead=dist+along-o.L/2-.5;
-    if(ahead < -1 || ahead>100 || signalState40(base40.mappedJunctions[jid],axis,now)===2)continue;
-    // Do not demand a sudden stop for an amber light when already too close.
-    if(signalState40(base40.mappedJunctions[jid],axis,now)===1 && ahead<o.speed*o.speed/(2*o.m.brake)+2)continue;
-    result=Math.min(result,Math.sqrt(Math.max(0,ahead)*2*o.m.brake*.65));
-   }
+  if(!e.r?.lowerT)for(const {along,jid,axis} of approaches40(e)){
+   const ahead=dist+along-o.L/2-.5
+   if(ahead < -1 || ahead>100)continue
+   const state=signalState40(base40.mappedJunctions[jid],axis,now)
+   if(state===2)continue
+   // Do not demand a sudden stop for an amber light when already too close.
+   if(state===1 && ahead<o.speed*o.speed/(2*o.m.brake)+2)continue
+   result=Math.min(result,Math.sqrt(Math.max(0,ahead)*2*o.m.brake*.65))
   }
-  dist+=e.L;
+  dist+=e.L
  }
- return result;
+ return result
 }

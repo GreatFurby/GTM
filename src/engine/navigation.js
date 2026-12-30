@@ -42,20 +42,22 @@ const streetGPS = (() => {
         const px=u+dx*t,py=v+dy*t,d=Math.hypot(X-px,Y-py)
         if(d>radius||d+penalty>=best)continue
         best=d+penalty
-        result={x:px,y:py,from,to,one:w[2],name:w[0],distance:d}
+        result={level:w[1],x:px,y:py,from,to,one:w[2],name:w[0],distance:d}
       }
     }
     return result
   }
   const normalize=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim()
+  function addresses(){
+    return addressBook??=window.readNavigationData('addresses').then(groups=>groups.map(group=>({
+      group, words:new Set(normalize(group.slice(0,4).join(' ')).split(' '))
+    })))
+  }
   async function search(query){
     const words=normalize(query).split(' ').filter(Boolean)
     if(!words.length)return []
-    addressBook??=window.readNavigationData('addresses').then(groups=>groups.map(group=>({
-      group, words:new Set(normalize(group.slice(0,4).join(' ')).split(' '))
-    })))
     const matches=[],seen=new Set()
-    for(const {group,words:tokens} of await addressBook){
+    for(const {group,words:tokens} of await addresses()){
       const missing=words.filter(w=>!tokens.has(w))
       if(missing.length>1 || (missing.length && !/^\d+[a-z]?$/.test(missing[0])))continue
       const [street,city,zip,village]=group
@@ -79,23 +81,24 @@ const streetGPS = (() => {
     const n=coords.length/2, head=new Int32Array(n)
     let size=1
     for(const w of ways)if(w[1])size+=(w.length-4)*(w[2]?1:2)
-    const next=new Int32Array(size),target=new Int32Array(size),cost=new Float32Array(size)
+    const level=new Uint8Array(size),next=new Int32Array(size),target=new Int32Array(size),cost=new Float32Array(size)
     let count=0
-    function add(i,j,d){
+    function add(i,j,d,k){
+      level[count+1]=k
       next[++count]=head[i];head[i]=count;target[count]=j;cost[count]=d
     }
     for(const w of ways)if(w[1])for(let k=4;k<w.length;k++){
       const i=w[k-1],j=w[k]
       const d=Math.hypot(coords[i*2]-coords[j*2],coords[i*2+1]-coords[j*2+1])*[0,2.4,1.55,1.3,1.15,1][w[1]]
-      if(w[2]>=0)add(i,j,d)
-      if(w[2]<=0)add(j,i,d)
+      if(w[2]>=0)add(i,j,d,w[1])
+      if(w[2]<=0)add(j,i,d,w[1])
     }
-    return {head,next,target,cost,dist:new Float64Array(n),parent:new Int32Array(n)}
+    return {level,head,next,target,cost,dist:new Float64Array(n),parent:new Int32Array(n)}
   }
   function route(goal){
     const start=nearest(x,y,250)
     if(!start)return
-    const points=[[start.x,start.y]]
+    const points=[[start.x,start.y,start.level]]
     const distance=(i,p)=>Math.hypot(coords[2*i]-p.x,coords[2*i+1]-p.y)
     const direct=start.from===goal.from && start.to===goal.to &&
       (!start.one || start.one*(distance(start.from,goal)-distance(start.from,start))>=0)
@@ -132,18 +135,24 @@ const streetGPS = (() => {
       }
       if(end<0)return
       const path=[]
-      for(let i=end;i!==-1;i=parent[i])path.push([coords[2*i],coords[2*i+1]])
+      for(let i=end;i!==-1;i=parent[i]){
+        let level=start.level
+        if(goal.taxi&&parent[i]>=0){
+          for(let e=head[parent[i]];e;e=next[e])if(target[e]===i){level=router.level[e];break}
+        }
+        path.push([coords[2*i],coords[2*i+1],level])
+      }
       points.push(...path.reverse())
     }
-    points.push([goal.x,goal.y])
+    points.push([goal.x,goal.y,goal.level])
     const result=[]
     let X=x,Y=y
-    for(const [u,v] of points){
+    for(const [u,v,level] of points){
       const L=Math.hypot(u-X,v-Y)
-      if(L>.001)result.push({X,Y,L,c:(u-X)/L,s:(v-Y)/L,a:Math.atan2(v-Y,u-X)})
+      if(L>.001)result.push({level,X,Y,L,c:(u-X)/L,s:(v-Y)/L,a:Math.atan2(v-Y,u-X)})
       X=u;Y=v
     }
     return result
   }
-  return {ready,nearby,nearest,search,normalize,route,towns,get coords(){return coords}}
+  return {addresses,ready,nearby,nearest,search,normalize,route,towns,get coords(){return coords}}
 })()

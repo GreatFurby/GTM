@@ -37,12 +37,14 @@ $('repairCar').onclick=()=>{
  damageMenu()
  closeMenu()
 }
-function show53(test){
- if(test)damageMenu()
- $('home53').hidden=test
+function show53(test,missions=false){
+ taxi.menu()
+ if(test&&!pilot&&!railTraffic.driver)damageMenu()
+ $('home53').hidden=test||missions
+ $('missions53').hidden=!missions
  $('testing53').hidden=!test
- $('back53').textContent=test?'Back':'Resume'
- $('title53').textContent=test?'Testing':'Slijpe Streets'
+ $('back53').textContent=test?'Back':missions?'Terug':'Verder spelen'
+ $('title53').textContent=test?'Testing':missions?'Missies':'Slijpe Streets'
  menu.scrollTop=0
 }
 function closeMenu(){
@@ -61,7 +63,8 @@ menu.onclose=()=>{
  if(!railTraffic.driver)clearInputs()
 }
 $('testingBtn53').onclick=()=>show53(true)
-$('back53').onclick=()=>$('testing53').hidden?closeMenu():show53(false)
+$('missionsBtn53').onclick=()=>show53(false,true)
+$('back53').onclick=()=>$('home53').hidden?show53(false):closeMenu()
 $('resetBtn').addEventListener('click',()=>{if(recoverVehicle101())closeMenu()})
 const churchList = base40.churches.map(([uid, p]) => Object.assign(p, {
   uid

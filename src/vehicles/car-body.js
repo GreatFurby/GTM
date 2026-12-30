@@ -102,7 +102,7 @@ const carBody=(()=>{
     return best
   }
   function damage(o,speed,nx,ny,X,Y,weight=1,blastLoss=0,part=null){
-    if(!enabled||!eligible(o)||o.destroyed||!Number.isFinite(speed))return
+    if(!enabled&&!taxi.active||!eligible(o)||o.destroyed||!Number.isFinite(speed))return
     if(speed<=(o.condition===0 ? .5 : 3.5)||o===player&&(onFoot||pilot||railTraffic.driver))return
     const p=part||closest(o,X,Y),section=p===o?0:Math.max(0,parts24(o).indexOf(p))
     const c=Math.cos(p.a),s=Math.sin(p.a),forward=c*nx+s*ny,right=c*ny-s*nx
@@ -115,11 +115,15 @@ const carBody=(()=>{
     const loss=blastLoss||Math.min(94,Math.pow(Math.max(0,speed-3.5),1.55)*.19*weight)
     if(loss<.45&&o.condition!==0)return
     const hit=panel+section*12
+    taxi.impact(o,loss)
+    if(!enabled)return
     if(!blastLoss&&o.hitPanel===hit&&tick13-o.hitTime<240&&o.hitTime<=tick13)return
     o.hitTime=tick13;o.hitPanel=hit
     if(o.condition===0)o.fuse=Math.max(0,(o.fuse??fuseLength())-(blastLoss?0:10))
     else{
-      o.condition=Math.max(0,(o.condition??100)-Math.ceil(loss))
+      // Double collision durability while preserving blast chain reactions.
+      const conditionLoss=Math.ceil(loss)*(blastLoss?1:0.5)
+      o.condition=Math.max(0,(o.condition??100)-conditionLoss)
       if(!o.condition)o.fuse=fuseLength()
     }
     if(loss<.45)return
@@ -132,7 +136,7 @@ const carBody=(()=>{
   }
   function restore(o,state){
     if(!enabled||!eligible(o)||!state||!Number.isFinite(state.condition))return
-    o.condition=clamp(Math.round(state.condition),0,100)
+    o.condition=Math.round(clamp(state.condition,0,100)*2)/2
     if(!o.condition)o.fuse=Number.isFinite(state.fuse)?clamp(state.fuse,0,120):fuseLength()
     if(o.tail2&&Array.isArray(state.busDents))
       o.busDents=state.busDents.slice(0,parts24(o).length-2).map(row=>

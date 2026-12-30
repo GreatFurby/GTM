@@ -2,15 +2,15 @@
 const flight=(()=>{
   // Name, cruise limit and rotation speed (m/s), takeoff acceleration (m/s²).
   const craft={
-    liner:['Coast Air jet',122,67,3.35],freight:['Cargo jet',116,73,3.1],
-    executive:['Business jet',108,52,3.6],twin:['Twin prop',78,34,2.9],
-    patrol:['Patrol plane',87,41,3.2],trainer:['Trainer',57,25,2.35],
-    micro:['Microlight',42,18,2.1],rescue:['Rescue helicopter',58,0]
+    liner:['Passagiersvliegtuig van Coast Air',122,67,3.35],freight:['Vrachtvliegtuig',116,73,3.1],
+    executive:['Zakenjet',108,52,3.6],twin:['Tweemotorig propellervliegtuig',78,34,2.9],
+    patrol:['Patrouillevliegtuig',87,41,3.2],trainer:['Lesvliegtuig',57,25,2.35],
+    micro:['Ultralicht vliegtuig',42,18,2.1],rescue:['Reddingshelikopter',58,0]
   }
   const entry=document.createElement('button'),panel=document.createElement('section')
   entry.className='choice53';entry.id='planesBtn'
   entry.innerHTML='Planes<small>Fly a plane or helicopter</small>'
-  $('testingBtn53').before(entry)
+  $('transport53').append(entry)
   panel.hidden=true;panel.id='planes'
   panel.innerHTML=`<label>Airport<select id="airfield"></select></label>
     <label>Aircraft<select id="aircraft"></select></label>
@@ -42,9 +42,9 @@ const flight=(()=>{
     $('flyTip').textContent=model.value==='rescue'?'Hold E to lift off. Brake to hover, then hold brake again to reverse.':'Hold gas for automatic takeoff at '+Math.round(craft[model.value][2]*3.6)+' km/h.'
   }
   let busy=false
-  function home(){panel.hidden=true;show53(false)}
+  function home(){panel.hidden=true;show53(true)}
   entry.onclick=()=>{
-    $('home53').hidden=true;panel.hidden=false;menu.scrollTop=0
+    $('testing53').hidden=true;panel.hidden=false;menu.scrollTop=0
     $('back53').textContent='Back';$('title53').textContent='Planes'
     $('flyError').textContent='';options()
   }

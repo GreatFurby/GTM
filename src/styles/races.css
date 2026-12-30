@@ -1,4 +1,12 @@
 
+#menu #taxiBtn,#taxiStatus{color:#ffda78}
+#taxiStatus{max-width:min(66vw,340px);white-space:normal;line-height:1.35}
+#taxiStatus b{display:block;overflow-wrap:anywhere}
+#taxiStatus time{display:block;font:900 clamp(20px,3.2vh,30px)/1.1 system-ui;font-variant-numeric:tabular-nums;color:#ffdf80}
+#taxiStatus time.urgent{color:#ff937c}
+@media(max-height:500px){#taxiStatus time{font-size:17px}}
+body.taxiShift :is(#railEntry,#planesBtn,#test24,#cityTeleportBtn102){display:none!important}
+body.walking15.taxiShift #missionsBtn53{display:block!important}
 #rBtn{color:#ffda78;vertical-align:top}
 #rPanel,#rPanel *{touch-action:pan-y}
 #rPanel{background:#101f2e;color:white;border:1px solid #416079;width:min(420px,94vw);max-height:90dvh;border-radius:20px;padding:0 16px 16px;font-size:14px}

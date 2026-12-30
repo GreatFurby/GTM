@@ -204,7 +204,7 @@ function sample61(o,speed,dt){
  s.seconds+=dt;s.metres+=speed*dt;s.max=Math.max(s.max,speed)
  if(speed<.5)s.stopped+=dt
  if(o.braking&&!(o===player&&(sink||air20)))s.braking+=dt
- if(o.m.name!==s.model)s.model='Mixed'
+ if(o.m.name!==s.model)s.model='Gemengd'
 }
 function hit61(o,b=null){
  if(!race||race.time<0||o.finish||o===player&&race.result)return
@@ -217,7 +217,7 @@ function hit61(o,b=null){
 }
 function report61(r,rows){
  const rivals=rows.filter(o=>o.name!=='You'),me=r.stats
- list.innerHTML='<div class="tabs61"><button aria-pressed="true">Standings</button><button aria-pressed="false">Driver stats</button></div><div id="order61"></div><section id="report61" hidden><label>Compare with <select id="who61">'+rivals.map((o,i)=>'<option value="'+i+'">'+o.name+'</option>').join('')+'</select></label><div id="data61"></div></section>'
+ list.innerHTML='<div class="tabs61"><button aria-pressed="true">Klassement</button><button aria-pressed="false">Rijdersstatistieken</button></div><div id="order61"></div><section id="report61" hidden><label>Vergelijk met <select id="who61">'+rivals.map((o,i)=>'<option value="'+i+'">'+o.name+'</option>').join('')+'</select></label><div id="data61"></div></section>'
  const tabs=list.querySelectorAll('.tabs61 button'),order=$('order61'),report=$('report61'),who=$('who61'),data=$('data61')
  tabs.forEach((tab,i)=>tab.onclick=()=>{
   tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===tab)))
@@ -230,19 +230,19 @@ function report61(r,rows){
   const row=(title,a,b)=>'<tr><th scope="row">'+title+'</th><td>'+a+'</td><td>'+b+'</td></tr>'
   const pair=(title,fn)=>row(title,fn(me),fn(s))
   const sec=n=>n.toFixed(1)+' s',speed=n=>(n*3.6).toFixed(1)
-  const head='<tr><th>Driver</th><th>You</th><th>'+o.name+'</th></tr>'
-  let html='<div class="summary52">'+r.total+' drivers · '+ai55.value+' · Traffic '+(r.traffic&&count24?['','low','normal','busy'][count24]:'off')+'</div><table>'+head+
-   pair('Vehicle',v=>v.model)+row('Time',stamp(r.playerTime),o.finish?stamp(o.finish):r.closed?'DNF':stamp(r.time)+' *')+
-   pair('Avg km/h',v=>speed(v.metres/(v.seconds||1)))+pair('Top km/h',v=>speed(v.max))+
-   pair('Stopped',v=>sec(v.stopped))+pair('Braking',v=>sec(v.braking))+
-   pair('Racer hits',v=>v.racers)+pair('Traffic hits',v=>v.traffic)+pair('Obstacle hits',v=>v.world)+
-   pair('Recoveries',v=>v.recoveries)+'</table>'+
-   '<p>'+(!o.finish&&!r.closed?'* Still racing. ':'')+'Average includes stops. Stopped means below 1.8 km/h. Braking includes the handbrake. Recoveries count automatic resets.</p>'+
-   '<h3>Checkpoint times</h3><p>Elapsed time from GO. A positive gap means '+o.name+' was behind you.</p><table><tr><th>Gate</th><th>You</th><th>'+o.name+'</th><th>Gap</th></tr>'
+  const head='<tr><th>Rijder</th><th>Jij</th><th>'+o.name+'</th></tr>'
+  let html='<div class="summary52">'+r.total+' rijders · '+({Easy:'Makkelijk',Medium:'Gemiddeld',Hard:'Moeilijk'})[ai55.value]+' · Verkeer '+(r.traffic&&count24?['','rustig','normaal','druk'][count24]:'uit')+'</div><table>'+head+
+   pair('Voertuig',v=>vehicleNameNL(v.model))+row('Tijd',stamp(r.playerTime),o.finish?stamp(o.finish):r.closed?'DNF':stamp(r.time)+' *')+
+   pair('Gem. km/u',v=>speed(v.metres/(v.seconds||1)))+pair('Top km/u',v=>speed(v.max))+
+   pair('Stilstand',v=>sec(v.stopped))+pair('Remtijd',v=>sec(v.braking))+
+   pair('Botsingen met racers',v=>v.racers)+pair('Botsingen met verkeer',v=>v.traffic)+pair('Botsingen met obstakels',v=>v.world)+
+   pair('Herstelacties',v=>v.recoveries)+'</table>'+
+   '<p>'+(!o.finish&&!r.closed?'* Nog aan het racen. ':'')+'Het gemiddelde telt stilstand mee (minder dan 1,8 km/u). De remtijd omvat ook de handrem. Automatische resets tellen als herstelacties.</p>'+
+   '<h3>Tussentijden</h3><p>Tijd sinds de start. Een positief verschil betekent dat '+o.name+' achter je lag.</p><table><tr><th>Punt</th><th>Jij</th><th>'+o.name+'</th><th>Verschil</th></tr>'
   const n=r.r.t.gates.length
   me.splits.forEach((a,i)=>{
    const b=s.splits[i],diff=b-a
-   const label=(r.r.laps>1?'L'+(1+Math.floor(i/n))+' · ':'')+(i%n===n-1?'Line':i%n+1)
+   const label=(r.r.laps>1?'L'+(1+Math.floor(i/n))+' · ':'')+(i%n===n-1?'Finish':i%n+1)
    html+='<tr><th scope="row">'+label+'</th><td>'+stamp(a)+'</td><td>'+(b==null?'—':stamp(b))+'</td><td class="'+(diff>0?'plus61':'')+'">'+(b==null?'—':(diff>0?'+':'')+diff.toFixed(2))+'</td></tr>'
   })
   data.innerHTML=html+'</table>'
@@ -799,7 +799,7 @@ function rank(){return 1+bots.filter(o=>o.finish||o.lap>race.lap||o.lap===race.l
 function finish(){
  const r=race,playerTime=r.time
  r.result=true;route=null;hud.hidden=true;vx=vy=0;sync24();clearInputs()
- openPanel('Finish · '+r.r.name,'Free drive')
+ openPanel('Finish · '+r.r.name,'Vrij rijden')
  r.playerTime=playerTime
  const rows=[...bots,{name:'You',finish:playerTime}]
  function sort61(){rows.sort((a,b)=>(a.finish||Infinity)-(b.finish||Infinity)||b.lap-a.lap||b.gate-a.gate||b.d-a.d)
@@ -809,7 +809,7 @@ function finish(){
  function show(){
   sort61()
   stats.update()
-  stats.order.innerHTML='<div class="summary52">P'+(rows.findIndex(o=>o.name==='You')+1)+' / '+r.total+' · '+ai55.value+' · Best lap '+stamp(r.best)+'</div>'+rows.map((o,i)=>'<div class="row52 '+(o.name==='You'?'active52':'')+'"><b>'+(i+1)+' &nbsp; '+o.name+'</b><span>'+(o.finish?stamp(o.finish):r.closed?'DNF':'Racing · '+Math.floor(100*(o.lap+clip24(o.d/r.r.t.L,0,.999))/r.r.laps)+'%')+'</span></div>').join('')
+  stats.order.innerHTML='<div class="summary52">P'+(rows.findIndex(o=>o.name==='You')+1)+' / '+r.total+' · '+({Easy:'Makkelijk',Medium:'Gemiddeld',Hard:'Moeilijk'})[ai55.value]+' · Beste ronde '+stamp(r.best)+'</div>'+rows.map((o,i)=>'<div class="row52 '+(o.name==='You'?'active52':'')+'"><b>'+(i+1)+' &nbsp; '+(o.name==='You'?'Jij':o.name)+'</b><span>'+(o.finish?stamp(o.finish):r.closed?'DNF':'Bezig · '+Math.floor(100*(o.lap+clip24(o.d/r.r.t.L,0,.999))/r.r.laps)+'%')+'</span></div>').join('')
  }
  show()
  let shown=r.time
@@ -835,10 +835,10 @@ function stopGPS(){
  gps=nav=route=null
  if(!race)hud.hidden=true
 }
-function navigate(goal){
+function navigate(goal,prepared){
  if(race)return 'Finish the race before starting GPS.'
- if(dist(here(),goal)<9){stopGPS();return 'You are already here.'}
- const edges=streetGPS.route(goal)
+ if(!goal.taxi&&dist(here(),goal)<9){stopGPS();return 'You are already here.'}
+ const edges=prepared||streetGPS.route(goal)
  if(!edges?.length)return 'No connected route. Try a nearby public street.'
  gps={...goal,streetGoal:true}
  route=nav=track(edges);pos=0;cool=clock+2;until=clock
@@ -855,7 +855,7 @@ function reroute(){
 function tick(dt){
  clock+=dt;route=null
  if(gps?.streetGoal&&!race){
-  if(dist(here(),gps)<9){stopGPS();flash('Destination reached')}
+  if(!gps.taxi&&dist(here(),gps)<9){stopGPS();flash('Destination reached')}
  }else if(gps&&!race){
   if(gps.expires<=clock||!stream99.covers(gps.x,gps.y)){gps=nav=null;flash('Entry closed')}
   else if(network!==stream99.revision&&!stream99.audit().busy&&!stream99.audit().pending){syncRoads();if(!events.includes(gps)){gps=nav=null;flash('Route unavailable')}}
@@ -900,8 +900,8 @@ function preview53(r,t){
  $('rTitle').textContent=r.name
  const active=gps===r, len=r.t.L
  let bends=r.t.turns.filter(q=>Math.abs(q.bend)>.76).length*1000/len
- let type=bends>3?'Technical':bends<1.4?'High speed':'Mixed'
- list.innerHTML='<canvas id="course53" width="840" height="480" aria-label="Race route, north up"></canvas><div class="legend53"><span>● Start'+(r.circuit?' / finish':'')+'</span>'+(r.circuit?'':'<span>● Finish</span>')+'<span>◆ Checkpoints</span></div><div class="summary52">'+type+' · '+(r.circuit?'Circuit · '+r.laps+(r.laps===1?' lap':' laps'):'Sprint')+' · '+km(len*r.laps)+'</div><p>'+r.t.gates.length*r.laps+' checkpoints · '+(t?km(t.L):km(dist(r,here()))+' direct')+' to start<br>Enter within '+time(r.expires-clock)+'</p><button id="set53">'+(active?'Clear GPS':'Set GPS destination')+'</button>'
+ let type=bends>3?'Technisch':bends<1.4?'Snel':'Gemengd'
+ list.innerHTML='<canvas id="course53" width="840" height="480" aria-label="Raceparcours met het noorden bovenaan"></canvas><div class="legend53"><span>● Start'+(r.circuit?' / finish':'')+'</span>'+(r.circuit?'':'<span>● Finish</span>')+'<span>◆ Controlepunten</span></div><div class="summary52">'+type+' · '+(r.circuit?'Circuit · '+r.laps+(r.laps===1?' ronde':' rondes'):'Sprint')+' · '+km(len*r.laps)+'</div><p>'+r.t.gates.length*r.laps+' controlepunten · '+(t?km(t.L):km(dist(r,here()))+' hemelsbreed')+' tot de start<br>Start binnen '+time(r.expires-clock)+'</p><button id="set53">'+(active?'Gps wissen':'Gps instellen')+'</button>'
  const ctx=$('course53').getContext('2d'),parts=r.t.parts,finish=r.t.at(len)
  let left=r.x,right=r.x,top=r.y,bottom=r.y
  for(const e of [...parts,{X:finish.x,Y:finish.y}]){
@@ -940,7 +940,7 @@ function preview53(r,t){
  $('rBack').onclick=()=>button.onclick()
 }
 
-function openPanel(title,close='Back'){
+function openPanel(title,close='Terug'){
  clearInputs();closeMenu();$('rTitle').textContent=title;$('rBack').textContent=close;list.replaceChildren()
  $('rBack').onclick=()=>panel.close()
  if(!panel.open)panel.showModal();panel.scrollTop=0
@@ -949,22 +949,23 @@ $('rBack').onclick=()=>panel.close()
 panel.onclose=()=>{if(race?.result)end();clearInputs();button.blur()}
 button.onclick=async()=>{
  const request=++menuRequest
- openPanel(race?race.r.name:'Street races')
+ openPanel(race?race.r.name:'Straatraces')
+ $('rBack').onclick=()=>{panel.close();toggle.onclick();show53(false,true)}
  if(race){
-  list.innerHTML='<p>Position '+rank()+' / '+race.total+' · Lap '+(race.lap+1)+' / '+race.r.laps+' · '+stamp(Math.max(0,race.time))+'</p><button id="leave52">Cancel race</button>'
-  $('leave52').onclick=()=>{end();panel.close();flash('Race cancelled')}
+  list.innerHTML='<p>Positie '+rank()+' / '+race.total+' · Ronde '+(race.lap+1)+' / '+race.r.laps+' · '+stamp(Math.max(0,race.time))+'</p><button id="leave52">Race annuleren</button>'
+  $('leave52').onclick=()=>{end();panel.close();flash('Race geannuleerd')}
   return
  }
- list.innerHTML='<p>Checking nearby roads…</p>'
+ list.innerHTML='<p>Wegen in de buurt zoeken…</p>'
  await stream99.settle()
  if(!panel.open||request!==menuRequest)return
  const tree=refresh()
  view=events.map(r=>({r,t:directions(tree,r)})).filter(q=>q.t).sort((a,b)=>(a.t?.L??Infinity)-(b.t?.L??Infinity))
- list.innerHTML=view.length?'<p>Starts in the 31 × 31 window · sorted by driving distance. Choose a race to preview and set GPS.</p>':'<p>No reachable starts in this window. Move closer to a connected road and try again.</p>'
+ list.innerHTML=view.length?'<p>Races in de buurt, gesorteerd op rijafstand. Kies een race om de route te bekijken en je gps in te stellen.</p>':'<p>Geen bereikbare startpunten in de buurt. Rij naar een andere weg en probeer het opnieuw.</p>'
  for(let {r,t} of view){
   let b=document.createElement('button')
   b.dataset.startX=r.x;b.dataset.startY=r.y;b.className='row52'+(gps===r?' active52':'')
-  b.innerHTML='<div><b>'+r.name+'</b><small>'+(r.circuit?'Circuit · '+r.laps+(r.laps>1?' laps':' lap'):'Sprint')+' · '+km(r.t.L*r.laps)+'</small></div><div><b>'+(gps===r?'GPS active':t?km(t.L):'Direct '+km(dist(r,here())))+'</b><small>Enter in '+time(r.expires-clock)+'</small></div>'
+  b.innerHTML='<div><b>'+r.name+'</b><small>'+(r.circuit?'Circuit · '+r.laps+(r.laps>1?' rondes':' ronde'):'Sprint')+' · '+km(r.t.L*r.laps)+'</small></div><div><b>'+(gps===r?'Gps actief':t?km(t.L):'Hemelsbreed '+km(dist(r,here())))+'</b><small>Start binnen '+time(r.expires-clock)+'</small></div>'
   b.onclick=()=>preview53(r,t)
   list.append(b)
  }
@@ -1070,7 +1071,7 @@ function labels54(w,h,z,heading){
 function overlay(w,h,z,heading){
  g.save();g.translate(w/2,h/2);g.rotate(heading);g.scale(z,z);g.translate(-cam.x,-cam.y)
  g.lineCap='round';g.lineJoin='round'
- if(!race&&gps)for(let r of [gps])if(dist(r,here())<180){
+ if(!race&&gps&&!gps.taxi)for(let r of [gps])if(dist(r,here())<180){
   g.shadowColor=gold;g.shadowBlur=14;ring(r,6.5,gold,z)
   g.save();g.translate(r.x,r.y);g.rotate(-heading);g.scale(1/z,1/z)
   g.textAlign='center';g.fillStyle=gold;g.font='900 16px system-ui';g.fillText(r.streetGoal?'⚑  GPS':'⚑  START',0,-2);g.restore()
@@ -1111,12 +1112,14 @@ function overlay(w,h,z,heading){
   let angle=Math.atan2(target.y-y,target.x-x),radius=Math.min(5.1,Math.min(w,h)*.18/z)
   if((!race||goal!==t.L||remaining>8)&&dist(target,here())>2)arrow(x+radius*Math.cos(angle),y+radius*Math.sin(angle),angle)
  }
+ taxi.draw(z,heading)
  g.restore()
  if(race)labels54(w,h,z,heading)
- hud.hidden=!route&&until<=clock
+ hud.hidden=!taxi.visible&&!route&&until<=clock
  if(!hud.hidden){
   $('rLine').textContent=line
   $('rNav').textContent=until>clock?notice:msg
+  taxi.hud()
  }
  if(count){
   g.save();g.fillStyle='#061320d9';g.beginPath();g.arc(w/2,h*.31,42,0,7);g.fill()
@@ -1132,7 +1135,7 @@ refreshWaterP(){water57=fields.filter(f=>f.color==='#537f91');waterCells58.clear
  }
 },holds:k=>!!gps&&!gps.streetGoal&&stream99.covers(gps.x,gps.y)&&gps.packs.has(k),hit61,get noTraffic61(){return race&&!race.traffic},removeCar(o){const i=bots.indexOf(o);if(i>=0){bots.splice(i,1);if(race)race.total--}},reset61(){if(race&&!race.result&&race.time>=0)race.stats.recoveries++},get results(){return race?.result},age60,suppressed60,vehicles,near,tiles57,paint54,tick,overlay,mini,cars,end,get paused(){return panel.open||drivingMap.open},get running(){return !!race&&!race.result&&race.time>=0},get locked(){return race&&race.time<0}}
 })()
-const originalReset52=reset;reset=()=>{race52.end();spider.reset();originalReset52()}
+const originalReset52=reset;reset=()=>{taxi.cancel();race52.end();spider.reset();originalReset52()}
 layout();
 driveSave.start().finally(()=>{
   stream99.tick();requestAnimationFrame(frame)

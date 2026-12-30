@@ -51,7 +51,7 @@ function preview24() {
 function models24() {
   model24.replaceChildren()
   for (const m of fleet)
-    if (+cat24.value === m.category) model24.add(new Option(m.name, m.i))
+    if (+cat24.value === m.category) model24.add(new Option(vehicleNameNL(m.name), m.i))
   if(+cat24.value===5)model24.add(new Option('Rescue helicopter','heli'))
   preview24()
 }

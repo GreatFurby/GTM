@@ -304,6 +304,7 @@ soccer77.length=playground79.length=boules81.length=eq97.length=cyclePaths86.len
 const initial=new Map([eq97,soccer77,playground79,boules81,cyclePaths86,industryFields65,base40.mappedJunctions,bridges19].map(q=>[q,q.length]))
 const nativeBins=new Map([signalBins40,shrubGrid69,yards66].map(m=>[m,new Map(m)]))
 const originalPark={...parkedCells73},dynamicPark=new Set(),origProps=nearProps
+let taxiPlaces=[]
 let surfaceWest=()=>[],statsWest={},exampleWest={},lastRoads=[],oldDecks=[],assetCount=0
 function drawWest(cemeteriesOnly=false){
  for(const f of surfaceWest(85)){
@@ -351,7 +352,7 @@ function* sceneryV(staged,extra){
  dist-=L
  }
  }
- const spansLocalU=[],pathsT=[],segments=new Map(),cemeteryPaths=new Map(),cemeteryAreas=new Map(),cemeteryOutlines=new Set(),buildingsWest=new Map(),lookup=new Map(),terrain=[],crossings=[...crossingItems40],signals=[...signalApproaches40],shops=[...storeSites40],pumps=[...fuelSites40],bridgeRows=[]
+ const spansLocalU=[],pathsT=[],segments=new Map(),cemeteryPaths=new Map(),cemeteryAreas=new Map(),cemeteryOutlines=new Set(),buildingsWest=new Map(),lookup=new Map(),terrain=[],crossings=[...crossingItems40],signals=[...signalApproaches40],places=[],shops=[...storeSites40],pumps=[...fuelSites40],bridgeRows=[]
  const bucket=(u,v)=>F(u/32)+','+F(v/32)
  function bin(m,l,t,r,b,o){
   for(let i=F(l/32);i<=F(r/32);i++)for(let j=F(t/32);j<=F(b/32);j++)put24(m,i+','+j,o)
@@ -377,6 +378,14 @@ function* sceneryV(staged,extra){
  for(const [name] of rules)statsWest[name]=[0,0]
  function visit(id,t,p,holes=[],uid=id){
   if(seen.has(uid))return;seen.add(uid)
+  if(p.length&&(t.amenity||t.tourism||t.building==='church'||t.building==='hospital')){
+   const kind=({restaurant:1,cafe:1,bar:1,place_of_worship:3,hospital:6,library:7,townhall:7,school:7,theatre:7})[t.amenity]??
+    ({hotel:4,attraction:4,museum:4})[t.tourism]??({church:3,hospital:6})[t.building]
+   if(Number.isInteger(kind)){
+    const [l,u,r,b]=rect(p)
+    places.push({x:(l+r)/2,y:(u+b)/2,kind,name:t.name||t.amenity?.replaceAll('_',' ')||t.tourism||t.building})
+   }
+  }
   if(t.building&&p.length>3){
    const [l,u,r,b]=rect(p),X=(l+r)/2,Y=(u+b)/2
    if(!home(F(X/500),F(Y/500))){
@@ -583,9 +592,10 @@ function* sceneryV(staged,extra){
    if(!exampleWest[name]||exampleWest[name].d>d)exampleWest[name]={d,X:f.X,Y:f.Y,id:f.id}
   }
  }
- return {spansLocalU,terrain,crossings,signals,shops,pumps,bridgeRows,matched,railListR,statsWest,exampleWest,urban24,pedHouses40,signalBins40,shrubGrid69,graveV,cyclePaths86,playground79,eq97,soccer77,boules81,junctionV,dynamicPark,parkedCells73,cratesV,lanes,clearGrid28}
+ return {places,spansLocalU,terrain,crossings,signals,shops,pumps,bridgeRows,matched,railListR,statsWest,exampleWest,urban24,pedHouses40,signalBins40,shrubGrid69,graveV,cyclePaths86,playground79,eq97,soccer77,boules81,junctionV,dynamicPark,parkedCells73,cratesV,lanes,clearGrid28}
 }
 function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
+ approachesByEdge40=new WeakMap()
  resetGraves100()
  for(const [a,n] of initial)a.length=n
  for(const [m,b] of nativeBins)restoreWest(m,b)
@@ -614,6 +624,7 @@ function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
  railOverR=index(railListR.filter(f=>!f.deckR&&(f.streetRail||f.atGradeR.length)))
  railSpans=index(railListR.filter(f=>f.deckR))
  trackCells=V.trackCells
+ taxiPlaces=V.places
  surfaceWest=V.surfaceIndex
  nearStores40=index(shops);fuel.include(pumps)
  nearSignalApproaches40=index(signals);nearCrossings40=index(crossings)
@@ -1563,7 +1574,7 @@ function sampleV(ok){
  framesV=0;sinceV=now
 }
 
-return {nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
+return {get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
  let name='',best=Infinity
  for(const [n,[a,b]] of Object.entries(towns)){const r=(a-u)**2+(b-v)**2;if(r<best){best=r;name=n}}
  return name

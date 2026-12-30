@@ -141,9 +141,10 @@ const drivingMap = (() => {
     if(showRail&&z>.05)z=.025
     message(showRail?'Tap a stop for GPS or a train for details. Yellow trams · Blue trains · Orange freight.':'Tap a street or search West Flanders.')
   }
-  stop.onclick=()=>{race52.stopGPS();chosen=null;message('GPS disabled.')}
+  stop.onclick=()=>{if(taxi.active)return message('End your taxi shift first.');race52.stopGPS();chosen=null;message('GPS disabled.')}
   go.onclick=()=>{
     if(!chosen)return
+    if(taxi.active)return message('End your taxi shift first.')
     const error=race52.navigate(chosen)
     if(error)message(error)
     else panel.close()

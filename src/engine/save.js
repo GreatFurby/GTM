@@ -51,7 +51,7 @@ const driveSave=(()=>{
       if(p)deckHeight=height20(road.deck19,p.s)
     }
     const dest=race52.destination
-    const gps=dest?.streetGoal?{x:dest.x,y:dest.y,name:dest.name}:null
+    const gps=dest?.streetGoal&&!dest.taxi?{x:dest.x,y:dest.y,name:dest.name}:null
     const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,sky:sky(),gps,foot,wrecks:carBlast.snapshot(),
       fuel:car.fuel,model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot(),
       // A destroyed car must not explode again when resuming the road checkpoint.

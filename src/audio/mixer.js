@@ -2,7 +2,7 @@ let audio, muted = false
 const soundBtn = $('sound')
 
 function volume() {
-  soundBtn.textContent = muted ? 'Unmute' : 'Mute'
+  soundBtn.textContent = muted ? 'Geluid aan' : 'Geluid uit'
   if (audio) audio.master.gain.setTargetAtTime(muted || inspector40.active || document.hidden || $('garage').open ? 0 : .46, audio.ctx.currentTime,
     .025)
 }
@@ -305,6 +305,43 @@ soundBtn.onclick = () => {
   soundBtn.blur()
 }
 addEventListener('visibilitychange', volume)
+
+// Short nonsense syllables. Two moving vowel resonances share one pitched source.
+let passengerVoice
+function passengerSound(pitch,panic,length){
+  if(!audio||muted||audio.ctx.state!=='running')return
+  const {ctx,master}=audio,t=ctx.currentTime
+  passengerVoice?.stop()
+  const voice=ctx.createOscillator(),gain=ctx.createGain()
+  passengerVoice=voice
+  voice.type='sawtooth'
+  const vowels=[[660,1210],[420,1850],[320,930],[530,1550],[750,1350]]
+  const filters=[0,1].map(()=>{
+    const f=ctx.createBiquadFilter()
+    f.type='bandpass';f.Q.value=4
+    voice.connect(f);f.connect(gain)
+    return f
+  })
+  gain.connect(master)
+  const count=panic===2?1:Math.min(7,3+Math.floor(length/10))
+  let at=t
+  for(let i=0;i<count;i++){
+    const duration=panic===2?.52:(.09+Math.random()*.065)*(panic?.78:1)
+    const hz=pitch*(.9+Math.random()*.24)*(panic===2?2.25:panic?1.42:1)
+    const vowel=panic===2?vowels[4]:vowels[Math.floor(Math.random()*vowels.length)]
+    filters.forEach((f,j)=>f.frequency.setTargetAtTime(vowel[j]*(panic?1.15:1),at,.012))
+    voice.frequency.setValueAtTime(hz*.9,at)
+    voice.frequency.linearRampToValueAtTime(hz*1.14,at+duration*.32)
+    voice.frequency.linearRampToValueAtTime(hz*(i===count-1?.69:1),at+duration)
+    gain.gain.setValueAtTime(0,at)
+    gain.gain.linearRampToValueAtTime(panic?.36:.29,at+.016)
+    gain.gain.linearRampToValueAtTime(.18,at+duration*.73)
+    gain.gain.linearRampToValueAtTime(0,at+duration)
+    at+=duration+.014
+  }
+  voice.onended=()=>{gain.disconnect();if(passengerVoice===voice)passengerVoice=null}
+  voice.start(t);voice.stop(at)
+}
 
 function unlockSound() {
   if (!audio || audio.ctx.state === 'suspended') enableAudio()

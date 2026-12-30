@@ -2,12 +2,12 @@
 const railCab=(()=>{
   const entry=document.createElement('button')
   entry.className='choice53';entry.id='railEntry'
-  $('testingBtn53').before(entry)
+  $('transport53').append(entry)
   const picker=document.createElement('section')
   picker.id='railPicker';picker.hidden=true
   picker.innerHTML=`<label>Service type<select id="railType">
-    <option value="tram">Kusttram</option><option value="passenger">Passenger train</option>
-    <option value="freight">Freight train</option></select></label>
+    <option value="tram">Kusttram</option><option value="passenger">Reizigerstrein</option>
+    <option value="freight">Goederentrein</option></select></label>
     <label>Running services · closest first<select id="railService"></select></label>
     <p id="railInfo"></p><small>Take over at the current speed. Use W/S or ↑/↓ for power and brake. Space applies the emergency brake. Stop at a platform to open the doors automatically.</small>
     <p id="railError" role="status"></p><button id="railStart">Take controls</button>
@@ -20,21 +20,21 @@ const railCab=(()=>{
   document.body.append(panel)
   const type=$('railType'),list=$('railService'),start=$('railStart'),leave=$('railReturn')
   let saved,busy=false,choices=[],last=''
-  const label=o=>o.freight?'Freight':o.r.tram?'Kusttram':o.r.name
+  const label=o=>o.freight?'Goederentrein':o.r.tram?'Kusttram':o.r.name
   const distance=d=>d>=1000?(d/1000).toFixed(1)+' km':Math.round(Math.max(0,d))+' m'
   function home(){
     const active=!!railTraffic.driver
     picker.hidden=true
     $('home53').hidden=false
-    $('rBtn').hidden=$('testingBtn53').hidden=active
+    $('missionsBtn53').hidden=active
     entry.innerHTML=active?'Rail controls<small>Change service or return to your road vehicle</small>':'Drive trains & trams<small>Kusttram, passenger and freight services</small>'
-    $('back53').textContent='Resume';$('title53').textContent='Slijpe Streets'
+    $('back53').textContent='Verder spelen';$('title53').textContent='Slijpe Streets'
   }
   home()
   menu.addEventListener('close',home)
   menu.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
   $('back53').addEventListener('click',e=>{
-    if(!picker.hidden){e.stopImmediatePropagation();if(!busy)home()}
+    if(!picker.hidden){e.stopImmediatePropagation();if(!busy){picker.hidden=true;show53(true)}}
   },true)
   function info(){
     const o=choices[list.selectedIndex]
@@ -55,7 +55,7 @@ const railCab=(()=>{
   }
   type.onchange=populate;list.onchange=info
   entry.onclick=()=>{
-    $('home53').hidden=true;picker.hidden=false
+    $('testing53').hidden=true;picker.hidden=false;menu.scrollTop=0
     $('title53').textContent='Rail services';$('back53').textContent='Back'
     leave.hidden=!saved;$('railError').textContent=''
     populate()

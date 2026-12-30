@@ -27,17 +27,17 @@ for (const q of props24) {
     for (let j = (v - 11) >> 6; j <= (v + 11) >> 6; j++) put24(fixed24, i * 512 + j, q)
 }
 
-function obstacle24(o, props = false) {
+function obstacle24(o, props = false, skipSoft = false) {
   if(solidHit66(o))return true
   const key = (o.x >> 6) * 512 + (o.y >> 6)
   if (wall24(o, blocks24.get(key) || [])) return true
-  if(props && shrubsNear69(o.x,o.y,o.L/2+3).some(q=>!debris.has(q)&&overlap24(o,{x:q[0][0],y:q[0][1],a:0,L:q[1]*1.45,B:q[1]*1.45})))return true
+  if(props && !skipSoft && shrubsNear69(o.x,o.y,o.L/2+3).some(q=>!debris.has(q)&&overlap24(o,{x:q[0][0],y:q[0][1],a:0,L:q[1]*1.45,B:q[1]*1.45})))return true
   if (props)
     for (const obj of fixed24.get(key) || []) {
       const [
         [X, Y], r
       ] = obj
-      if (!debris.has(obj) && overlap24(o, {
+      if ((!skipSoft||r) && !debris.has(obj) && overlap24(o, {
           x: X,
           y: Y,
           a: 0,

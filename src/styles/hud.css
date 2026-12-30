@@ -6,13 +6,13 @@
 #menu::backdrop{background:#040d18aa}
 #menu header,#menu footer,.legend53{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #menu header{position:sticky;top:0;background:#101f2e;padding:14px 0;font-size:20px;z-index:2}
-#menu footer{margin-top:14px;border-top:1px solid #375063;padding-top:12px;color:#90b3c9}
+#menu footer{flex-wrap:wrap;margin-top:14px;border-top:1px solid #375063;padding-top:12px;color:#90b3c9}
 #menu button,#menu select{border:1px solid #406078;background:#192f42;border-radius:10px;font-size:13px}
 #menu button:hover,#rPanel button:hover{border-color:#6ddaff;background:#214662}
 #menu .choice53{width:100%;margin:4px 0;padding:14px;text-align:left;font-size:17px}
 #menu .choice53:before{content:'›';float:right;font-size:22px}
 #menu .choice53 small{font-size:12px;color:#c0d4df;margin-top:3px}
-#menu #rBtn{color:#ffda78}
+#menu #missionsBtn53,#menu #rBtn{color:#ffda78}
 #testing53 #ai55{padding:9px 12px;color:#ffda78;font-weight:bold;min-width:110px;min-height:40px}
 #hint55{color:#bad0df;font:500 12px/1.45 system-ui;padding-bottom:8px;border-bottom:1px solid #ffffff27}
 #testing53 nav{display:grid;grid-template-columns:1fr 1fr}
@@ -81,7 +81,8 @@ body:has(#rHud:not([hidden])) #mechNews{top:calc(var(--t) + 60px)}
 }
 
 body.drivingRail #planesBtn,body:not(.flying) #leaveFlight,
-body.flying :is(#railEntry,#testingBtn53,#rBtn,#drift){display:none}
+body:is(.drivingRail,.flying) #testing53 > :not(#transport53),
+body.flying :is(#railEntry,#missionsBtn53,#drift){display:none}
 #menu #planesBtn,#menu #leaveFlight{color:#86e1ff}
 #planes label{display:block;margin:8px 0}
 #planes select{display:block;width:100%;margin-top:5px;padding:9px;color:white}
@@ -100,7 +101,7 @@ body.flying :is(#railEntry,#testingBtn53,#rBtn,#drift){display:none}
 #footNote{bottom:auto;top:calc(var(--t) + 94px);pointer-events:none;max-width:45vw}
 .touch #interact15{bottom:calc(var(--b) + var(--p) + 15px);min-height:48px}
 .touch.walking15 #interact15{left:50%;transform:translateX(-50%);bottom:var(--b);min-width:84px;min-height:50px;font-size:15px}
-.walking15 :is(#pedals,#zone,#railEntry,#planesBtn,#rBtn,#resetBtn,#tools,#cityTeleportBtn102),.boarded :is(#leaveFlight,#planesBtn){display:none!important}
+.walking15:not(.taxiShift) #missionsBtn53,.walking15 :is(#pedals,#zone,#railEntry,#planesBtn,#resetBtn,#tools,#cityTeleportBtn102),.boarded :is(#leaveFlight,#planesBtn){display:none!important}
 #footPad{display:none;position:fixed;right:var(--r);bottom:var(--b);gap:7px;flex-direction:column}
 .touch.walking15 :is(#steerPad56,#footPad){display:flex}
 #footPad button{width:min(24vw,calc(var(--p) + 22px));height:var(--p);padding:0;border-radius:16px;font-weight:bold;font-size:16px;color:#d4ffff;background:#102637ee;border:1px solid #65d8c6}

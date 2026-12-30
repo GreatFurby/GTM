@@ -38,5 +38,5 @@
   "ui/missing-assets.js",
   "world/cemeteries.js","engine/stream.js","engine/navigation.js","ui/map.js",
   "vehicles/rail.js","ui/rail-cab.js","world/airports.js","vehicles/air-art.js",
-  "vehicles/aviation.js","world/airside.js","world/sky-terrain.js","vehicles/flight-model.js","vehicles/flight.js","vehicles/skydive.js","vehicles/street-life.js","engine/save.js","engine/start.js"
+  "vehicles/aviation.js","world/airside.js","world/sky-terrain.js","vehicles/flight-model.js","vehicles/flight.js","vehicles/skydive.js","vehicles/street-life.js","engine/save.js","engine/taxi.js","engine/start.js"
 ]

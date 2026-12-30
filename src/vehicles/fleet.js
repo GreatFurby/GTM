@@ -53,6 +53,21 @@ fleet.find(m=>m.name==='Stretch limousine').limousine=true
 fleet.find(m=>m.monster).paint.push('#101114');
 for(const [name,total,n,max,mass] of [['Gigabus',40,5,80,44000],['Ultrabus',60,7,75,65000],['Absurdibus',100,11,65,108000]]){const L=(total+.3*(n-1))/n;fleet.push({...fleet.find(m=>m.T2),name,L,T:L,T2:L,extra93:n-3,max,mass,acc:1.15, radius:16,weight:0,i:fleet.length})}
 for(const [name,max,L,B,mass,acc,brake,radius,dirt,carriage] of [['Horse & rider',48,3.8,1.5,620,2.4,5,2.2,1,false],['Two-horse carriage',25,4.0,2.5,1650,1.25,3.5,6,.72,true]]) fleet.push({name,max,L,B,mass,acc,brake,radius,dirt,carriage,horse:true,lock:42,grip:10,hp:0,fuel:0,use:0,weight:0,T:carriage?3.8:0,i:fleet.length,category:6,paint:['#874325','#b8663b','#633624','#d9be92','#39312e','#dedbd1']});
+// Keep model names stable for save files and scenery lookups.
+const vehicleLabelsNL={
+  Compact:'Stadswagen','Station wagon':'Break','Sports car':'Sportwagen',Supercar:'Supersportwagen',
+  Pickup:'Pick-up',Van:'Bestelwagen','Light delivery truck':'Lichte vrachtwagen',
+  'Rigid cargo truck':'Vaste vrachtwagen','Semi-trailer truck':'Trekker met oplegger',
+  'Fuel tanker':'Brandstoftanker','Dump truck':'Kipper','Vintage tractor':'Oldtimertractor',
+  'Utility tractor':'Landbouwtractor','Heavy tractor':'Zware tractor','High-speed tractor':'Snelle tractor',
+  'Combine harvester':'Maaidorser','City bus':'Stadsbus','Accordion bus':'Gelede bus',
+  'Club Brugge bus':'Ploegbus van Club Brugge','City bicycle':'Stadsfiets',
+  'Mountain bike':'Mountainbike','Racing bicycle':'Koersfiets','Monster truck':'Monstertruck',
+  'Double-articulated megabus':'Dubbelgelede megabus','Stretch limousine':'Verlengde limousine',
+  'Horse & rider':'Paard met ruiter','Two-horse carriage':'Koets met tweespan',Spidermech:'Spinrobot'
+}
+function vehicleNameNL(name){return vehicleLabelsNL[name]??name}
+
 // The bus pivot is at the adjoining ends; truck trailers retain their fifth wheel.
 function hitchOffset24(m) { return m.carriage ? 2 : m.accordion ? m.L / 2 - .15 : 1.6 }
 function tailInset24(m) { return m.carriage ? 0 : m.accordion ? .15 : 1.1 }

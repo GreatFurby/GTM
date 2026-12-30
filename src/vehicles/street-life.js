@@ -55,9 +55,10 @@ const streetLife=(()=>{
           continue
         }
       }
+      const damaging=hit||obstacle24(b,true,true)
       o.x=oldX;o.y=oldY
       const dx=c.u/o.speed,dy=c.v/o.speed
-      carBody.damage(o,o.speed,dx,dy,u,v)
+      if(damaging)carBody.damage(o,o.speed,dx,dy,u,v)
       if(hit)carBody.damage(hit,o.speed,-dx,-dy,oldX,oldY,.65)
       o.speed=0;delete o.coast
       return
@@ -680,6 +681,6 @@ const streetLife=(()=>{
     }
     return false
   }
-  return {resumeFoot(){player.destroyed=true;walking(player,[x,y])},look,riderLook,drawDrivers,separatePeople,walkTarget,repairTarget,destroyCar,drawEjection,leftCars:()=>remembered.concat(local),get steppingOut(){return !!onFoot?.launch||door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
+  return {passengerExit:o=>exitPoint(o,nearby(o.x,o.y,20)),resumeFoot(){player.destroyed=true;walking(player,[x,y])},look,riderLook,drawDrivers,separatePeople,walkTarget,repairTarget,destroyCar,drawEjection,leftCars:()=>remembered.concat(local),get steppingOut(){return !!onFoot?.launch||door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
     get transition(){return transition>0},get occupied(){return remembered.length+local.length}}
 })()

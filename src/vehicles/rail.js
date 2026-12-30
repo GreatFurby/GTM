@@ -534,7 +534,7 @@ const railTraffic=(()=>{
   function pause(){
     if(roll){roll.source.stop();roll=null}
   }
-  return {step,paint,contacts,speedLimit,mini,map,pick,pause,get nearby(){return visible},
+  return {stops,step,paint,contacts,speedLimit,mini,map,pick,pause,get nearby(){return visible},
     get driver(){return driver},available:()=>fleetR.filter(o=>!o.parked&&o.r.L-o.d>5),
     take,follow,ring:()=>driver&&bell(driver,.75),
     snapshot(){

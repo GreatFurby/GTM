@@ -134,7 +134,10 @@ const figure15=(()=>{
         elbow[0]=.16;elbow[1]=s*.225;elbow[2]=chest-.17
         hand[0]=.42;hand[1]=s*.143;hand[2]=chest-.11
       }
-      if(punch&&s<0){elbow[0]=.24;elbow[2]=chest;hand[0]=.41;hand[2]=chest+.31+wave*.09}
+      if(pose==='wave'&&s<0){
+        elbow[0]=.08;elbow[1]=-.43;elbow[2]=chest+.06
+        hand[0]=.12+.22*Math.sin(phase);hand[1]=-.56+.12*Math.cos(phase);hand[2]=chest+.38
+      }else if(punch&&s<0){elbow[0]=.24;elbow[2]=chest;hand[0]=.41;hand[2]=chest+.31+wave*.09}
       bone(root,elbow,[[-.27,.018],[-.16,.076],[.06,.096],[.22,.093,hero?cream:shirt],
         [.33,.104,hero?red:shirt],[.61,.091],[.84,.078,short?skin:shirt],[1.09,.075,short?skin:shirt]],shirt)
       bone(elbow,hand,[[-.14,.056],[.16,.085],[.72,.065],[.83,.069,short?skin:shirt,.74],[.92,.057],[1,.036,skin]],short?skin:shirt)
@@ -218,7 +221,7 @@ const figure15=(()=>{
     const hero=!!l.hero15,ride=['bike','race','horse'].includes(pose)
     const ppm=hero?112:zoom>=22?80:zoom>=6?36:20
     const steps=hero?32:ppm>=64?20:ppm>=36?10:4
-    const stride=punch||ride||['run','walk','swim'].includes(pose)
+    const stride=pose==='wave'||punch||ride||['run','walk','swim'].includes(pose)
     const frame=stride?Math.round((phase||0)*steps/tau)%steps:0
     const lean=Math.round(fall*12)/12
     const rest=hero&&!stride&&!fall?Math.sin(tick13*.002)*.14:0

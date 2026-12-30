@@ -80,7 +80,7 @@ async function fullscreen() {
 $('full').hidden = !document.fullscreenEnabled
 $('full').onclick = fullscreen
 document.onfullscreenchange = () => {
-  $('full').textContent = document.fullscreenElement ? 'Exit full' : 'Fullscreen';
+  $('full').textContent = document.fullscreenElement ? 'Kleiner scherm' : 'Volledig scherm';
   layout()
 }
 

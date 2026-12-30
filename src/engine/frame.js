@@ -117,7 +117,7 @@ function frame(now) {
     streetLife.separatePeople()
     }
   }
-  if(!bench)race52.tick(dt);
+  if(!bench){taxi.step(Math.min(.25,elapsed));race52.tick(dt)}
   // Finish may open the results dialog halfway through the frame.
   if(race52.results){requestAnimationFrame(frame);return}
   if(!bench&&!cab&&!pilot&&!onFoot)yardStep65(now);
