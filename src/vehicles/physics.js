@@ -154,6 +154,7 @@ function move24(dt, preTurn, blocks, fields, now) {
       for(const p of parts24(o).slice(2)){if(stop)break;impactPart=p;x=p.x;y=p.y;a=p.a;impacts(now,fields);stop=treeBlocked;x=nx;y=ny;a=o.a}
       impactPart = null
     }
+    if(!stop&&!air20&&!deck19&&vx*vx+vy*vy>.0025)hitRackBikes(o,now)
     if(!stop&&!air20&&streetLife.occupied)stop=streetLife.parkedCollision(o,true)
     if (!air20&&!deck19&&!stop) for(const n of parkedNear74(o.x,o.y,Math.max(20,rearReach24(m)+10))){const h=contact24(o,n);if(h)parkedImpact74(o,n,h)}
     if (!air20)

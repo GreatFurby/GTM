@@ -122,6 +122,7 @@ function frame(now) {
   if(race52.results){requestAnimationFrame(frame);return}
   if(!bench&&!cab&&!pilot&&!onFoot)yardStep65(now);
   if(!bench&&!stream99.has(x,y)&&stream99.has(...safe99)){[x,y]=safe99;vx=vy=0;sync24(true)}
+  gardens16.step(dt)
   updateCamera(dt, w, h, z);
 
   if (c.width !== w || c.height !== h) {
@@ -164,6 +165,9 @@ function frame(now) {
   x = cam.x;
   y = cam.y
   render17(fields, viewW, viewH, z); soccerGround77(viewW,viewH,z); playgroundGround79(viewW,viewH,z); boulesGround81(viewW,viewH,z); pumpGround89(viewW,viewH,z); eqGround97(viewW,viewH,z);
+  cropRows.ground(fields,roads,now,viewW,viewH,z,!bench&&!pilot&&!cab&&!mech&&!onFoot&&!air20&&!deck19&&!sink&&!player.m.bike&&!player.m.horse)
+  restaurants.draw(viewW,viewH,z,now)
+  gardens16.draw(viewW,viewH,z,now)
   yardPaint65(viewW,viewH,z,now,true);
   drawCrossings40(viewW, viewH, z);
   drawStopLines40(viewW, viewH, z);
@@ -177,9 +181,14 @@ function frame(now) {
   if(!bench)fuel.paint(false)
   beachDraw40(fields, viewW, viewH, z, now);
   pedestriansDraw40(viewW, viewH, z); soccerDraw77(viewW,viewH,z); playgroundDraw79(viewW,viewH,z); boulesDraw81(viewW,viewH,z); pumpDraw89(viewW,viewH,z); eqDraw97(viewW,viewH,z);
+  if(!bench)drawBikeRacks(now,Math.hypot(viewW,viewH)/(2*z)+5)
   parkLifeDraw69(viewW,viewH,z);
   gravesDraw100(viewW,viewH,z,now);
   shrubsDraw69(viewW,viewH,z);
+  // Fallen poles belong below people, walls and projected roofs.
+  const hits=bench?[]:visibleDamage(viewW,viewH,z)
+  drawHits(now,viewW,viewH,z,hits,true)
+  if(!bench)wasteBaskets.draw(viewW,viewH,z,now)
   // Ground-level walkers and bikes must pass behind projected roofs.
   const streetPlayer=!pilot&&!mech&&!cab&&!deck19&&!air20&&(onFoot||player.m.bike)
   if(!bench)streetLife.drawDrivers()
@@ -211,7 +220,7 @@ function frame(now) {
   else roadside(viewW, viewH, z);
   storePaint40(viewW, viewH, z);
   drawSignals40(viewW, viewH, z, now);
-  drawHits(now, viewW, viewH, z);
+  drawHits(now,viewW,viewH,z,hits,false)
   if(!bench){
     airside.towers()
     if(pilot)flightModel.draw(pilot,aviation.time,true)
@@ -253,11 +262,15 @@ function frame(now) {
     g.globalAlpha = 1 - p * p * (3 - 2 * p);
     g.scale(1 - .12 * p, 1 - .10 * p)
   }
-  if(player.fall82){g.save();g.scale(1,.55);if(player.m.horse)horseDraw94(g,player,true);else bikeDraw82(g,player,true);g.restore()}else {if(eqJump97&&player.m.horse&&!player.m.carriage){const lift=Math.sin(eqJump97/.65*Math.PI)*.12;g.scale(1+lift,1+lift)}drawRig24(g, player)}
+  if(player.fall82){
+    if(player.m.horse){g.save();g.scale(1,.55);horseDraw94(g,player,true);g.restore()}
+    else drawBikeFall(g,player,player.fall82)
+  }else {if(eqJump97&&player.m.horse&&!player.m.carriage){const lift=Math.sin(eqJump97/.65*Math.PI)*.12;g.scale(1+lift,1+lift)}drawRig24(g, player)}
   g.restore();
   if(player.fall82){const f=player.fall82;g.save();if(f.t<.8){g.translate(f.rx,f.ry);g.rotate(f.heading);g.scale(1.6,.8);g.translate(-f.rx,-f.ry)}pedDraw40({u:f.rx,v:f.ry,h:f.heading,phase:f.phase,look:f.look,state:f.t<.8?'idle':'walk'});g.restore()}
   if(!deck19?.tunnelT)flyingGullsPaint40();
   }
+  cropRows.foreground()
   debris25();
   effects13();
   if(!bench&&!deck19?.tunnelT)aviation.render(2,viewW,viewH,z)

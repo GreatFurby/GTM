@@ -239,6 +239,10 @@ const inspector40 = (() => {
           'Tree' : 'Lamp') + ' · ' + a + ', ' + b + ' m')
       for (const f of stream99.regionWaterP())
         if (u>=f.l-20&&u<=f.r+20&&v>=f.t-20&&v<=f.b+20&&gap40(f.p, u, v) <= f.w / 2) lines.push('Waterway · ' + f.w + ' m')
+      if(Math.hypot(u-x,v-y)<100){
+        const walk=nearRoads(110).find(r=>r.p.some((pt,i)=>i&&onSidewalk28(r,i,u,v)))
+        if(walk)lines.push('Sidewalk · '+sidewalkStyle28(walk)[2])
+      }
       if (lines.length === 4) lines.push('Default ground')
       lines.push('', 'OSM · original tags')
       for (const q of raw) {

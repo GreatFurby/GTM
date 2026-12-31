@@ -345,6 +345,7 @@ function wall28(band, lens) {
     if (block && floor >= low && floor < high && hi - lo > .6) patch(lo + .3, hi - .3, floor, Math.min(floor + .13, high),
       '#efe6d5')
   }
+  if(low<2.8)restaurants.windows(face,detail)
 }
 
 // Transparent repeating relief so the same tiles work on both sunlit and shaded faces.
@@ -615,6 +616,11 @@ function city(items, w, h, z) {
     g.translate(dx, dy);
     poly(p, '#131e3255');
     g.restore()
+    const dining=restaurants.front(p)
+    if(dining){
+      const band=dining.face.bands.find(b=>b.high>=2.7)
+      layers.push({dining,H:Math.min(H,band?.high??2.7),order:1})
+    }
     for (const face of facades28(p)) {
       if ((x - face.u) * face.nx + (y - face.v) * face.ny <= 0) continue
       for (const band of face.bands) layers.push(band)
@@ -652,6 +658,7 @@ function city(items, w, h, z) {
   // Ground to roof. Equal-height ties keep the fixed map order.
   layers.sort((a, b) => a.H - b.H || (a.order ?? 2) - (b.order ?? 2))
   for (const item of layers) {
+    if(item.dining){restaurants.awning(item.dining,lens);continue}
     if (item.face) {
       wall28(item, lens);
       continue
@@ -679,15 +686,7 @@ function city(items, w, h, z) {
       canopy29.draw(U,V,r,item.crown)
       g.restore()
     } else {
-      disc(u, v, .44, '#29343b');
-      line(u, v, U, V, '#293540', .36);
-      line(u - .06, v, U - .06, V, '#dce4e1', .14)
-      const X = U + 1.9 * Math.cos(t),
-        Y = V + 1.9 * Math.sin(t)
-      line(U, V, X, Y, '#263039', .45);
-      line(U, V, X, Y, '#c7cfd3', .21)
-      disc(X, Y, .52, '#293540');
-      disc(X, Y, .34, '#ffe9a4')
+      streetLamp(u,v,U,V,t,z)
     }
   }
   for (const p of spires) steeple(p, lens)

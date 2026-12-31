@@ -255,7 +255,7 @@ function drawStock(fields, w, h, z) {
 
 function paint(id, angle) {
   const pat = tile(id)
-  pat.setTransform(new DOMMatrix().rotate(angle * 180 / Math.PI).scale(1 / 8))
+  pat.setTransform(new DOMMatrix().rotate(angle * 180 / Math.PI).scale(id===1||id===3?1/cropRows.resolution:1/8))
   return pat
 }
 

@@ -125,10 +125,44 @@ function gap40(p, u, v) {
   return Math.sqrt(best)
 }
 
+// Close narrow seams only where a paved boundary faces a wall. Keep the
+// surveyed outline unchanged for the inspector and parking layout.
+const pavingJoins40=new WeakMap()
+function frontageJoins40(f){
+  if(f.w||!f.hard||f.bridgeR||f.tunnelR||!['parking','pedestrian','footway'].includes(f.kind))return []
+  const cached=pavingJoins40.get(f)
+  if(cached?.source===nearBuildings)return cached.joins
+  const joins=[],p=f.p
+  for(let i=1;i<p.length;i++){
+    if(p.breaksO?.has(i))continue
+    const [u,v]=p[i-1],[a,b]=p[i],L=Math.hypot(a-u,b-v)
+    if(L<.1)continue
+    const c=(a-u)/L,s=(b-v)/L,N=Math.ceil(L/.65)
+    const sign=inside(p,(u+a)/2-s*.03,(v+b)/2+c*.03)?-1:1
+    const n=-s*sign,m=c*sign
+    for(let j=0;j<N;j++){
+      const d=(j+.5)*L/N,X=u+c*d,Y=v+s*d
+      let gap=Infinity
+      for(const block of blocks24.get((X>>6)*512+(Y>>6))||[]){
+        const box=block.box24
+        if(X<box.l-1.1||X>box.r+1.1||Y<box.t-1.1||Y>box.b+1.1)continue
+        gap=Math.min(gap,edgeDistance28(block,X,Y,n,m,1.1))
+      }
+      if(!Number.isFinite(gap))continue
+      const half=L/N/2+.035
+      const at=(d,w)=>[X+c*d+n*w,Y+s*d+m*w]
+      joins.push([at(-half,-.05),at(half,-.05),at(half,gap+.12),at(-half,gap+.12)])
+    }
+  }
+  pavingJoins40.set(f,{source:nearBuildings,joins})
+  return joins
+}
+
 function hard40(u, v, pad = 0) {
   for (const f of nearPaving40(Math.max(Math.abs(x - u), Math.abs(y - v)) + 16)) {
-    const margin=pad+f.w/2; if (!f.hard || u < f.box[0] - margin || u > f.box[2] + margin || v < f.box[1] - margin || v > f.box[3] + margin) continue
+    const margin=pad+(f.w?f.w/2:1.25); if (!f.hard || u < f.box[0] - margin || u > f.box[2] + margin || v < f.box[1] - margin || v > f.box[3] + margin) continue
     if ((!f.w && inside(f.p, u, v)) || gap40(f.p, u, v) <= f.w / 2 + pad) return true
+    if(!f.w&&frontageJoins40(f).some(p=>inside(p,u,v)))return true
   }
   return false
 }
@@ -320,6 +354,7 @@ function paintSurfaces40() {
     if((f.kind==='cycleway'||f.kind==='footway'||f.kind==='path'||f.kind==='pedestrian') && f.w)continue
     const color = f.kind === 'pedestrian' && f.color === '#d8cbb1' ? paving40() : f.color
     if (!f.w) {
+      for(const p of frontageJoins40(f))poly(p,f.kind==='parking'?asphalt64():color)
       if(f.kind==='parking'){paintParking72(f);continue;}
       poly(f.p, color);
       continue

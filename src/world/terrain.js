@@ -81,7 +81,8 @@ function tile(id) {
       }
     }
   }
-  const pat = g.createPattern(bitmap, 'repeat');
+  const surface=id===1||id===3?cropRows.texture(bitmap,id):bitmap
+  const pat = g.createPattern(surface, 'repeat');
   tiles.set(id, pat);
   return pat
 }

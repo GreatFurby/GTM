@@ -753,9 +753,27 @@ function cycleStep86(dt,now,w,h,z){if(race52.noTraffic61){cyclists86.length=0;re
  for(const b of [player,...cars24]){const hit=contact24(o,b);if(hit){o.x=oldX;o.y=oldY;o.d=oldD;o.route=oldRoute;cycleImpact87(o,b,hit);o.speed=0;break}}}o.pedal82+=dt*o.speed*1.6;cycleHeight86(o);
  }
 }
-function cycleDraw86(upper,w,h,z){for(const o of cyclists86){if(!tunnelVisibleT(o)||!!(o.z>.1||o.z<0&&deck19?.tunnelT)!==upper||Math.abs(o.x-x)>w/(2*z)+5||Math.abs(o.y-y)>h/(2*z)+5)continue;g.save();g.translate(o.x,o.y);g.rotate(o.a);if(o.fall)g.scale(1,.55);bikeDraw82(g,o,!!o.fall);if(!o.fall&&(weather40.minutes<420||weather40.minutes>1200)){g.fillStyle='#fff9d0';g.beginPath();g.arc(o.L/2,0,.09,0,Math.PI*2);g.fill();g.fillStyle='#ff3030';g.beginPath();g.arc(-o.L/2,0,.09,0,Math.PI*2);g.fill()}g.restore();if(o.fall){const f=o.fall;pedDraw40({u:f.rx,v:f.ry,h:o.a,phase:f.t*9,look:f.look,state:f.t<.8?'idle':'walk'})}}}
+function cycleDraw86(upper,w,h,z){
+  for(const o of cyclists86){
+    if(!tunnelVisibleT(o)||!!(o.z>.1||o.z<0&&deck19?.tunnelT)!==upper||Math.abs(o.x-x)>w/(2*z)+5||Math.abs(o.y-y)>h/(2*z)+5)continue
+    const f=o.fall
+    g.save();g.translate(o.x,o.y);g.rotate(o.a)
+    if(f)drawBikeFall(g,o,f)
+    else{
+      drawRig24(g,o)
+      if(weather40.minutes<420||weather40.minutes>1200){
+        for(const side of [-1,1]){
+          g.fillStyle=side>0?'#fff9d0':'#ff3030'
+          g.beginPath();g.arc(side*(o.L/2-.055),0,.038,0,Math.PI*2);g.fill()
+        }
+      }
+    }
+    g.restore()
+    if(f)pedDraw40({u:f.rx,v:f.ry,h:Math.atan2(o.y-f.ry,o.x-f.rx),phase:f.t*9,look:f.look,state:f.t<.8?'idle':'walk'})
+  }
+}
 
-function cycleImpact87(o,b,h){const [u,v]=velocity25(b),rx=u-o.speed*Math.cos(o.a),ry=v-o.speed*Math.sin(o.a),impact=Math.max(0,-rx*h.i-ry*h.j);if(impact>2.1){const dirX=-h.i,dirY=-h.j;o.fall={t:0,rx:o.x,ry:o.y,look:streetLife.riderLook(o),ux:dirX,uy:dirY,slide:Math.min(16,1.1+impact*.65),spin:(Math.random()-.5)*8};o.x+=dirX*(h.d+.06);o.y+=dirY*(h.d+.06);o.speed=0}else{const overlap=contact24(o,b);if(overlap){o.x-=overlap.i*(overlap.d+.04);o.y-=overlap.j*(overlap.d+.04)}o.speed=0}}
+function cycleImpact87(o,b,h){const [u,v]=velocity25(b),rx=u-o.speed*Math.cos(o.a),ry=v-o.speed*Math.sin(o.a),impact=Math.max(0,-rx*h.i-ry*h.j);if(impact>2.1){const dirX=-h.i,dirY=-h.j;o.fall={t:0,side:Math.sign(dirY*Math.cos(o.a)-dirX*Math.sin(o.a))||1,rx:o.x,ry:o.y,look:streetLife.riderLook(o),ux:dirX,uy:dirY,slide:Math.min(16,1.1+impact*.65),spin:(Math.random()-.5)*8};o.x+=dirX*(h.d+.06);o.y+=dirY*(h.d+.06);o.speed=0}else{const overlap=contact24(o,b);if(overlap){o.x-=overlap.i*(overlap.d+.04);o.y-=overlap.j*(overlap.d+.04)}o.speed=0}}
 
 // NPC water rescue: detached from traffic routing once submerged.
 const waterRescueM=[];

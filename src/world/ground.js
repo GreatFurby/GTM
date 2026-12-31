@@ -18,7 +18,7 @@ function frontagePattern(kind) {
       }
     }
   } else {
-    const [w, h] = {slab:[32,32], paver:[16,8], brick:[32,12.8], longBrick:[64,16]}[kind]
+    const [w, h] = {slab:[32,32], flagstone:[32,16], paver:[16,8], brick:[32,12.8], longBrick:[64,16]}[kind]
     for (let j = 0; j < Math.round(256 / h); j++) {
       const offset = j % 2 && kind !== 'slab' ? w / 2 : 0
       for (let i = -offset; i < 256; i += w) {
@@ -38,7 +38,7 @@ function frontagePattern(kind) {
     q.fillRect(rnd(i + 480) * 256, rnd(i + 8932) * 256, 1, grass ? 2.5 : 1)
   }
   const pattern = g.createPattern(tile, 'repeat')
-  pattern.setTransform(new DOMMatrix().scale(grass ? .054 : kind === 'slab' || kind === 'paver' ? .022 : .011))
+  pattern.setTransform(new DOMMatrix().scale(grass ? .054 : kind === 'flagstone' ? .029 : kind === 'slab' || kind === 'paver' ? .022 : .011))
   frontagePatterns.set(kind, pattern)
   return pattern
 }

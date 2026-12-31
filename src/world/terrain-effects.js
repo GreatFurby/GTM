@@ -168,6 +168,16 @@ function onStroke13(x,y,dx,dy,radius){
   const t=clip24((x*dx+y*dy)/(dx*dx+dy*dy||1),0,1)
   return (x-t*dx)**2+(y-t*dy)**2<=radius*radius
 }
+function onSidewalk28(r,i,u,v){
+  if(!sidewalkRoad28(r))return false
+  const [X,Y]=r.p[i-1],[U,V]=r.p[i]
+  if(!onStroke13(u-X,v-Y,U-X,V-Y,r.w/2+3.75))return false
+  for(const [x0,y0,x1,y1,n,m,width] of walk28(r,i,X,Y,U,V)){
+    const offset=(r.w+width)/2
+    if(onStroke13(u-x0-n*offset,v-y0-m*offset,x1-x0,y1-y0,width/2+.07))return true
+  }
+  return false
+}
 function pavedTire13(u,v,roads){
   if(bankT||deck19)return true
   for(const r of roads){
@@ -176,11 +186,7 @@ function pavedTire13(u,v,roads){
       const [X,Y]=r.p[i-1],[U,V]=r.p[i]
       const dx=U-X,dy=V-Y
       if(onStroke13(u-X,v-Y,dx,dy,half+.35))return true
-      if(half<3||half>5||!onStroke13(u-X,v-Y,dx,dy,half+2.1))continue
-      for(const [x0,y0,x1,y1,n,m,width] of walk28(r,i,X,Y,U,V)){
-        const offset=half+width/2
-        if(onStroke13(u-x0-n*offset,v-y0-m*offset,x1-x0,y1-y0,width/2+.07))return true
-      }
+      if(onSidewalk28(r,i,u,v))return true
     }
   }
   return paved652(u,v)||stream99.parkingAt(u,v)

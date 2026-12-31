@@ -1157,7 +1157,7 @@ function pedDraw40(o) {
 function rider15(q,o,horse=false){
   const racing=o.m.i===25
   q.save()
-  q.translate(horse?-.12:racing?-.025:-.105,(o.turn||0)*.04)
+  q.translate(horse?-.12:racing?-.13:-.105,(o.turn||0)*.04)
   figure15(q,streetLife.riderLook(o),o.pedal82||0,horse?'horse':racing?'race':'bike',o.B)
   q.restore()
 }

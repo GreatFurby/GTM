@@ -489,10 +489,9 @@ function drawLampLights40(w, h, z, shake20, now) {
       g.globalAlpha = level * .5
       g.drawImage(warmGlow40, hx - 9.5, hy - 9.5, 19, 19)
       g.globalAlpha = level * .82
-      g.fillStyle = '#ffe7ad'
-      g.beginPath()
-      g.arc(hx, hy, .36, 0, 7)
-      g.fill()
+      g.save();g.translate(hx,hy);g.rotate(t)
+      lampLens('#ffe7ad')
+      g.restore()
     }
     g.restore()
   })

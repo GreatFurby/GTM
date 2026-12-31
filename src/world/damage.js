@@ -103,7 +103,7 @@ function collide(id, u, v, kind, r, now, willowTree=false) {
     now,
     speed,
     angle,
-    tint: kind==='shrub' ? id[2] : willowTree ? 3 : canopy29.tree(u,v)
+    tint: kind==='shrub' ? (id.t??id[2]) : willowTree ? 3 : canopy29.tree(u,v)
   }, u, v)
   crash(kind, speed)
 }
@@ -112,6 +112,9 @@ function impacts(now, fields) {
   treeBlocked = false;
   hit17(fields);
   yardImpact65(now);
+  gardens16.impact(now)
+  restaurants.impact(now)
+  wasteBaskets.impact(now)
   gravesImpact100(now);
   for (const q of nearProps(10)) {
     const [u, v] = q[0]
@@ -133,8 +136,7 @@ function impacts(now, fields) {
     }
 }
 
-function drawHits(now, w, h, z) {
-  if (bench) return
+function drawHits(now, w, h, z, hits, lampsOnly) {
   for (const {
       u,
       v,
@@ -145,8 +147,8 @@ function drawHits(now, w, h, z) {
       angle,
       tint
     }
-    of visibleDamage(w, h, z)) {
-    if (kind === 'grave') continue;
+    of hits) {
+    if (kind === 'grave' || (kind === 'lamp') !== lampsOnly) continue
     if (Math.abs(u - x) > w / (2 * z) + 95 || Math.abs(v - y) > h / (2 * z) + 95) continue
     const t = Math.max(0, (now - born) / 1000),
       tree = kind === 'tree',
@@ -181,17 +183,15 @@ function drawHits(now, w, h, z) {
       const U = len * fall + ((u - x) * Math.cos(angle) + (v - y) * Math.sin(angle)) * k
       const V = ((v - y) * Math.cos(angle) - (u - x) * Math.sin(angle)) * k + (tree ? Math.sin(48 * t) * (1 - p) * .42 : 0)
       line(.18, .28, U + .22, V + .34, '#19202466', tree ? 1 : .59)
-      line(0, 0, U, V, tree ? '#543727' : '#303842', tree ? .82 : .4)
-      line(0, -.08, U, V - .08, tree ? '#976b42' : '#bdcbcb', tree ? .28 : .16)
       if (tree) {
+        line(0,0,U,V,'#543727',.82)
+        line(0,-.08,U,V-.08,'#976b42',.28)
         disc(0, 0, .49, '#bd935c')
         const crown=tint??canopy29.tree(u,v)
         canopy29.draw(U+.35,V+.45,r,crown,true)
         canopy29.draw(U,V,r,crown)
       } else {
-        line(U, V, U, V + 1.6, '#465055', .35);
-        disc(U, V + 1.6, .47, '#30363c');
-        disc(U, V + 1.6, .26, '#afb4ab')
+        streetLamp(0,0,U,V,Math.PI/2,z,true)
       }
     }
     const life = lamp ? .43 : 1

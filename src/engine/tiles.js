@@ -135,12 +135,14 @@ function localObjects(i, j) {
   }
   const rails = [],
     trees = [],
+    garden = [],
     plans = []
   for (const h of around16(lots, i, j)) {
     if (Math.abs(h.U - i * 100 - 50) > 100 || Math.abs(h.V - j * 100 - 50) > 100) continue
     const lot = plan16(h);
     if (!lot) continue
     plans.push(lot)
+    if(lot.type===0)gardens16.collect(lot,i,j,garden)
     for (const q of lot.rails)
       if (Math.floor(q.u / 100) === i && Math.floor(q.v / 100) === j) rails.push(q)
     for (const q of lot.trees)
@@ -150,6 +152,7 @@ function localObjects(i, j) {
     rails,
     trees,
     plans,
+    garden,
     id: 6
   };
   districts.set(key, obj)
@@ -392,6 +395,58 @@ for (const r of roads) {
   }
 }
 
+function sidewalkRoad28(r){
+  if(r.fixed||r.lowerT||r.bridgeR||r.hiddenQ)return false
+  const t=r.walk
+  return r.w>=6&&r.w<=10||r.w>=3.5&&r.w<6&&t?.street||
+    !!(t&&(t.left==='yes'||t.right==='yes'||['left','right','both','yes'].includes(t.sides)))
+}
+
+function sidewalkStyle28(r){
+  if(r.style28)return r.style28
+  const t=r.walk,material=t?.surface
+  let seed=r.ext||0
+  if(t?.name){
+    seed=0
+    for(const ch of t.name)seed=(seed*31+ch.charCodeAt(0))|0
+  }
+  const styles=[
+    ['#c5bfb3','slab','Concrete slabs'],
+    ['#a7a5a0','paver','Grey block paving'],
+    ['#b4907c','paver','Clay pavers'],
+    ['#bab5a7','flagstone','Stone flags']
+  ]
+  const i=material==='paving_stones'?1:material==='brick'?2:material==='concrete'?0:Math.floor(rnd(seed)*4)
+  return r.style28=styles[i]
+}
+
+// Cast out from the kerb, so a nearby corner on a different frontage
+// cannot narrow the whole sidewalk or turn a deep front garden into paving.
+function edgeDistance28(p,u,v,n,m,limit){
+  let width=Infinity
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+    if(p.breaksO?.has(i))continue
+    const [a,b]=p[j],[c,d]=p[i],dx=c-a,dy=d-b
+    const det=n*dy-m*dx
+    if(Math.abs(det)<1e-8)continue
+    const t=((a-u)*m-(b-v)*n)/det
+    if(t<0||t>1)continue
+    const distance=((a-u)*dy-(b-v)*dx)/det
+    if(distance>=0&&distance<=limit)width=Math.min(width,distance)
+  }
+  return width
+}
+
+// Limit the paving to the bank. Only bridge short gaps on built-up quays.
+function bankWidth28(fields,u,v,n,m){
+  let width=Infinity
+  for(const f of fields){
+    if(f.color!=='#537f91'||u<f.l-4||u>f.r+4||v<f.t-4||v>f.b+4)continue
+    width=Math.min(width,edgeDistance28(f.p,u,v,n,m,3.65))
+  }
+  return width
+}
+
 function walk28(r, k, u, v, a, b) {
   if (!r.walk28) r.walk28 = []
   if (r.walk28[k]) return r.walk28[k]
@@ -400,7 +455,8 @@ function walk28(r, k, u, v, a, b) {
   if (L < .01) return pieces
   const c = (a - u) / L,
     s = (b - v) / L,
-    N = Math.ceil(L / 5)
+    N = Math.ceil(L / 2)
+  const fields=nearFields(100),tags=r.walk
   // Sample each side separately. Frontages on one side needn't narrow the other.
   for (let j = 0; j < N; j++) {
     const d = (j + .5) * L / N,
@@ -415,27 +471,56 @@ function walk28(r, k, u, v, a, b) {
         break
       }
     }
-    if (!town) continue
     for (const sign of [-1, 1]) {
+      const side=sign>0?'right':'left'
+      const rule=tags?.[side]||tags?.sides
+      if(rule==='no'||rule==='none'||rule==='separate'||rule===(sign>0?'left':'right'))continue
+      if(!town&&rule!=='yes'&&rule!=='both'&&rule!==side)continue
       const U = X - sign * s * r.w / 2,
         V = Y + sign * c * r.w / 2
-      let gap = 2.12
-      for (const p of near) {
-        const box = p.box24
-        if (U < box.l - 2.5 || U > box.r + 2.5 || V < box.t - 2.5 || V > box.b + 2.5) continue
-        for (let i = 1; i < p.length; i++) {
-          const [A, B] = p[i - 1], [C, D] = p[i], dx = C - A, dy = D - B
-          const t = clip24(((U - A) * dx + (V - B) * dy) / (dx * dx + dy * dy || 1), 0, 1)
-          gap = Math.min(gap, Math.hypot(A + dx * t - U, B + dy * t - V))
-        }
+      const bank=bankWidth28(fields,U,V,-sign*s,sign*c)
+      if(bank<.6)continue
+      let wall=Infinity
+      for(const p of near){
+        const box=p.box24
+        if(U<box.l-3.1||U>box.r+3.1||V<box.t-3.1||V>box.b+3.1)continue
+        wall=Math.min(wall,edgeDistance28(p,U,V,-sign*s,sign*c,3.1))
       }
-      const width = clip24(gap - .05, .78, 2)
+      // A small overlap hides the join under the building at oblique angles.
+      const width=Math.min(bank,Number.isFinite(wall)?Math.max(.55,wall+.12):Number.isFinite(bank)?bank:2)
       pieces.push([u + c * j * L / N, v + s * j * L / N, u + c * (j + 1) * L / N, v + s * (j + 1) * L / N, -sign * s, sign *
         c, width
       ])
     }
   }
   return r.walk28[k] = pieces
+}
+
+// The road canvas is composited over the ground. Cut only the generic
+// verge out of it, leaving the original paving, bay lines and path textures.
+function clearPavedVerges17(){
+  g.save()
+  g.globalCompositeOperation='destination-out'
+  g.strokeStyle=g.fillStyle='#000'
+  for(const f of nearPaving40(75)){
+    if(!f.hard||f.bridgeR||f.tunnelR||f.box[0]>x+55||f.box[2]<x-55||f.box[1]>y+55||f.box[3]<y-55)continue
+    path(f.p)
+    if(f.w){g.lineWidth=f.w;g.stroke()}
+    else{
+      g.fill('evenodd')
+      for(const p of frontageJoins40(f))poly(p,'#000')
+    }
+  }
+  window.drawWest?.(false,true)
+  for(const f of nearFields(75)){
+    if(f.color==='#8a877d'&&f.l<x+55&&f.r>x-55&&f.t<y+55&&f.b>y-55)poly(f.p,'#000')
+  }
+  for(const h of localObjects(Math.floor(x/100),Math.floor(y/100)).plans){
+    if(h.type!==2&&h.type!==4&&h.type!==5)continue
+    g.save();g.transform(h.cs,h.sn,h.fx,h.fy,h.U,h.V)
+    poly(h.shape,'#000');g.restore()
+  }
+  g.restore()
 }
 
 function roads17(roads, w, h, z) {
@@ -452,13 +537,16 @@ function roads17(roads, w, h, z) {
     g.lineWidth = r.w + 1.12;
     g.stroke()
   }
+  clearPavedVerges17()
   for (const r of roads)
-    if (r.w >= 6 && r.w <= 10) {
+    if (sidewalkRoad28(r)) {
+      const [tone,pattern]=sidewalkStyle28(r)
       for (let k = 1; k < r.p.length; k++) {
         const [u, v] = r.p[k - 1], [a, b] = r.p[k]
         if (Math.min(u, a) > x + w / (2 * z) + 10 || Math.max(u, a) < x - w / (2 * z) - 10 || Math.min(v, b) > y + h / (2 *
             z) + 10 || Math.max(v, b) < y - h / (2 * z) - 10) continue
-        for (const [x0, y0, x1, y1, n, m, W] of walk28(r, k, u, v, a, b)) {
+        const walks=walk28(r,k,u,v,a,b)
+        for (const [x0, y0, x1, y1, n, m, W] of walks) {
           const d = r.w / 2 + W / 2,
             U = x0 + n * d,
             V = y0 + m * d,
@@ -467,14 +555,19 @@ function roads17(roads, w, h, z) {
           // Draw just the outer lip. A wide outline leaves a dark semicircle
           // across the pavement at every sampling point.
           line(U+n*W/2,V+m*W/2,X+n*W/2,Y+m*W/2,'#827c71',.14)
-          line(U, V, X, Y, '#c6bfb1', W)
+          line(U, V, X, Y, tone, W)
           // Anchor joints to the whole road segment, including across tile edges.
           g.save()
-          g.transform(m, -n, n, m, u + n * d, v + m * d)
+          g.transform(m, -n, n, m, u, v)
           const along = (x0 - u) * m - (y0 - v) * n
-          line(along, 0, along + (x1 - x0) * m - (y1 - y0) * n, 0, frontagePattern('slab'), W)
+          line(along, d, along + (x1 - x0) * m - (y1 - y0) * n, d, frontagePattern(pattern), W)
           g.restore()
+          const border=W/2-.115
+          line(U+n*border,V+m*border,X+n*border,Y+m*border,'#4e4b453d',.19)
           if(closePaint17)line(U,V,X,Y,fineMaterial17('stone'),W)
+        }
+        // Finish kerbs after all adjoining paving strokes so round caps cannot cover them.
+        for(const [x0,y0,x1,y1,n,m] of walks){
           const h = r.w / 2
           line(x0 + n * h, y0 + m * h, x1 + n * h, y1 + m * h, '#eee5cf', .52)
           if(closePaint17){

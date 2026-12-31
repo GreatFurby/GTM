@@ -36,6 +36,15 @@ const streetLife=(()=>{
       else releaseSource(oldest)
     }
   }
+  function tipBike(b,dx,dy){
+    if(b.tipped)return
+    const hit=bikePush(b,dx,dy,last)
+    if(!hit)return
+    Object.assign(b,rackBikePose(b,hit,1))
+    b.tipped=hit
+    b.speed=0
+    delete b.coast
+  }
   function coast(o,dt){
     const c=o.coast,b=body(o)
     const n=Math.max(1,Math.ceil(o.speed*dt/.55))
@@ -47,7 +56,9 @@ const streetLife=(()=>{
       if(stream99.has(u,v)&&!obstacle24(b,true)){
         for(const other of [...cars24,...parkedNear74(u,v,14),...remembered,...local]){
           if(other===o||other.kind)continue
-          if(contact24(b,other)){hit=other;break}
+          if(!contact24(b,other))continue
+          if(other.empty&&other.m?.bike){tipBike(other,c.u,c.v);continue}
+          hit=other;break
         }
         if(!hit){
           o.x=u;o.y=v
@@ -89,6 +100,7 @@ const streetLife=(()=>{
       rows.push({o,shape,occupied})
     }
     for(const o of parkedNear74(u,v,r+12))add(o)
+    nearbyRackBikes(r+Math.hypot(u-x,v-y)+5,add)
     for(const o of stored())add(o)
     for(const o of cars24)add(o,true)
     for(const o of cyclists86)add(o,true)
@@ -382,13 +394,14 @@ const streetLife=(()=>{
       drivers.push(Object.assign(driver,{fall:cfg.fall,vehicle:o,cycle,life:cfg.anger,stuck:0}))
       say('Driver ejected')
     }else if(!o.empty){
-      if(o.parkingKey)claimedBays.add(o.parkingKey)
+      if(o.parkingKey){claimedBays.add(o.parkingKey);fallenBikes.delete(o.parkingKey)}
       else o.claimed=true
       vehicle={...o,claimed:false,source15:o.parkingKey?null:o}
     }
     swing(o,x,y,true)
     remove(o)
     delete o.coast
+    delete vehicle.tipped
     x=o.x;y=o.y;a=o.a;vx=vy=0
     leaveFoot()
     if(o.kind){
@@ -640,8 +653,11 @@ const streetLife=(()=>{
       if(Math.abs(o.x-cam.x)>w/(2*z)+135||Math.abs(o.y-cam.y)>h/(2*z)+135)continue
       if(o.kind){airArt.draw(o,aviation.time,!upper);continue}
       if(upper)continue
-      g.save();g.translate(o.x,o.y);g.rotate(o.a)
-      if(o.m.spider)spider.parked(o)
+      const remaining=o.tipped?Math.max(0,1-(last-o.tipped.time)/360)**2:0
+      const pose=remaining?rackBikePose(o,o.tipped,-remaining):o
+      g.save();g.translate(pose.x,pose.y);g.rotate(pose.a)
+      if(o.tipped)drawFallenBike(g,o,o.tipped.side,1-remaining)
+      else if(o.m.spider)spider.parked(o)
       else drawRig24(g,o)
       g.restore()
     }
@@ -671,6 +687,11 @@ const streetLife=(()=>{
       if(!active(b))continue
       const hit=contact24(o,body(b))
       if(hit){
+        if(b.m?.bike){
+          if(impact)tipBike(b,vx,vy)
+          else if(cars24.includes(o))tipBike(b,o.speed*Math.cos(o.a),o.speed*Math.sin(o.a))
+          continue
+        }
         if(impact){
           const speed=vx*hit.i+vy*hit.j
           carBody.damage(o,speed,hit.i,hit.j,hit.Q.x,hit.Q.y,.77,0,hit.P)

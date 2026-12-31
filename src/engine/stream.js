@@ -306,15 +306,17 @@ const nativeBins=new Map([signalBins40,shrubGrid69,yards66].map(m=>[m,new Map(m)
 const originalPark={...parkedCells73},dynamicPark=new Set(),origProps=nearProps
 let taxiPlaces=[]
 let surfaceWest=()=>[],statsWest={},exampleWest={},lastRoads=[],oldDecks=[],assetCount=0
-function drawWest(cemeteriesOnly=false){
+function drawWest(cemeteriesOnly=false,parkingMask=false){
  for(const f of surfaceWest(85)){
-  if(!!f.cemetery100!==cemeteriesOnly)continue
+  if(f.bikeRack||!!f.cemetery100!==cemeteriesOnly||parkingMask&&!f.parkingLot)continue
   if(f.l>x+53||f.r<x-53||f.u>y+53||f.b<y-53)continue
   g.save();g.beginPath()
   for(const ring of [f.p,...f.holes]){
    g.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)g.lineTo(...ring[i]);if(f.closed)g.closePath()
   }
-  f.draw(g,f);g.restore()
+  if(parkingMask)g.fill('evenodd')
+  else f.draw(g,f)
+  g.restore()
  }
 }
 window.drawWest=drawWest
@@ -361,7 +363,7 @@ function* sceneryV(staged,extra){
   lookup.set(r.ext,i);
   for(let j=1;j<r.p.length;j++){
    const [u,v]=r.p[j-1],[a,b]=r.p[j],dx=a-u,dy=b-v,L=dx*dx+dy*dy
-   if(L)bin(segments,Math.min(u,a)-15,Math.min(v,b)-15,Math.max(u,a)+15,Math.max(v,b)+15,{u,v,dx,dy,L,w:r.w,a:Math.atan2(dy,dx)})
+   if(L)bin(segments,Math.min(u,a)-15,Math.min(v,b)-15,Math.max(u,a)+15,Math.max(v,b)+15,{u,v,dx,dy,L,w:r.w,a:Math.atan2(dy,dx),aisle:r.aisle,walkway:sidewalkRoad28(r),raised:r.lowerT||r.bridgeR||r.hiddenQ||r.layerQ!=='0'})
   }
  }
  function nearest(X,Y){
@@ -436,6 +438,97 @@ function* sceneryV(staged,extra){
   if(id<0&&['level_crossing','crossing','tram_level_crossing'].includes(t.railway))levelR.add(p[0].join(','))
  }
  for(const r of extra)if(!r.hiddenQ&&r.layerQ==='0'&&!r.bridgeR)for(const p of r.p)levelR.add(p.join(','))
+ // Reserve mapped stalls before filling the larger parking areas.
+ const parkingProps=new Map()
+ for(const [[u,v],r] of scenery){
+   if(!(++workV%256))yield
+   bin(parkingProps,u-4,v-4,u+4,v+4,{x:u,y:v,L:r ? .98 : .56,B:r ? .98 : .56,a:0})
+ }
+ const baskets=[]
+ const spaces=new Map(),spacePaint=[],spaceCars=new Map()
+ function parkCar(X,Y,a,model,color){
+   const k=F(X/64)+','+F(Y/64)
+   if(!dynamicPark.has(k)){dynamicPark.add(k);parkedCells73[k]=[...(originalPark[k]||[])]}
+   parkedCells73[k].push([X,Y,a,model,color])
+ }
+ function reserve(grid,box){
+   const d=Math.hypot(box.L,box.B)/2+4
+   bin(grid,box.x-d,box.y-d,box.x+d,box.y+d,box)
+ }
+ function spaceBlocks(X,Y){
+   const result=new Set()
+   for(let i=F((X-10)/32);i<=F((X+10)/32);i++)for(let j=F((Y-10)/32);j<=F((Y+10)/32);j++)
+    for(const o of buildingsWest.get(i+','+j)||[])result.add(o.p)
+   return [...result]
+ }
+ function clearSpace(box,blocks,keepWalk=false){
+   if(wall24(box,blocks))return false
+   for(const e of segments.get(bucket(box.x,box.y))||[]){
+     if(!e.raised&&overlap24(box,{x:e.u+e.dx/2,y:e.v+e.dy/2,a:e.a,L:Math.sqrt(e.L),B:e.w+(keepWalk&&e.walkway&&!e.aisle?4.4:0)}))return false
+   }
+   return true
+ }
+ function pointSpace(f,blocks){
+   const {t}=f
+   let [X,Y]=f.p[0]
+   let angle,best=12,road=false,side=0
+   function edge(u,v,dx,dy,w){
+     const L=dx*dx+dy*dy
+     if(L<1)return
+     const k=Math.max(0,Math.min(1,((X-u)*dx+(Y-v)*dy)/L))
+     const gap=Math.hypot(X-u-k*dx,Y-v-k*dy)-w/2
+     if(gap<best){
+       best=gap;angle=Math.atan2(dy,dx);road=w>0
+       side=Math.sign((Y-v)*dx-(X-u)*dy)
+     }
+   }
+   for(const e of segments.get(bucket(X,Y))||[])if(!e.raised)edge(e.u,e.v,e.dx,e.dy,e.w)
+   for(const p of blocks)for(let i=1;i<p.length;i++){
+     const [u,v]=p[i-1]
+     edge(u,v,p[i][0]-u,p[i][1]-v,0)
+   }
+   if(angle===undefined)return
+   const L=parseFloat(t['parking_space:length'])||5.3,B=parseFloat(t['parking_space:width'])||2.6
+   if(L<3||L>9||B<1.6||B>5)return
+   const cross=t.orientation==='perpendicular'||(!t.orientation&&best>L/2&&(!road||best<6))
+   const a=angle+(cross?Math.PI/2:t.orientation==='diagonal'?Math.PI/4:0)
+   // Road widths are often estimated. Snap a kerbside point out of the
+   // carriageway on its mapped side, never across it or past another bay.
+   if(road&&a===angle&&side&&best<B/2+.25){
+     const shift=B/2+.25-best
+     if(shift>3.5)return
+     X-=side*Math.sin(a)*shift;Y+=side*Math.cos(a)*shift
+   }
+   const box={x:X,y:Y,L,B,a}
+   if(!clearSpace(box,blocks)||(spaces.get(bucket(X,Y))||[]).some(b=>overlap24(box,b)))return
+   const c=Math.cos(a),s=Math.sin(a),at=(i,j)=>[X+i*c-j*s,Y+i*s+j*c]
+   const p=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([i,j])=>at(i*L/2,j*B/2))
+   const [l,u,r,b]=rect(p)
+   return {...f,X,Y,p,l,u,r,b,closed:true,L:L/2,B:B/2,a,at,contains:(x,y)=>inside(p,x,y)}
+ }
+ const greenPlants=new Map()
+ function plantGreen(f){
+   // Try several positions per plant so paths and irregular edges stay clear.
+   const target=Math.min(80,Math.ceil(f.L*f.B/40))
+   let placed=0
+   for(let i=0;i<target*6&&placed<target;i++){
+     const [X,Y]=f.at((rnd(f.id+i*71)-.5)*2*f.L,(rnd(f.id+i*13+2)-.5)*2*f.B)
+     const tree=target>1&&placed%3===0,r=tree?1.8+rnd(X)*1.1:.65+rnd(Y)*.6
+     const cell=bucket(X,Y)
+     if(!has(X,Y)||!f.contains(X,Y)||building(X,Y))continue
+     if(![-1,1].every(d=>f.contains(X+d*r,Y)&&f.contains(X,Y+d*r)))continue
+     if(cemeteryAreas.get(cell)?.some(q=>inside(q.p,X,Y)))continue
+     if(cemeteryPaths.get(cell)?.some(e=>onStroke13(X-e.u,Y-e.v,e.dx,e.dy,e.w/2+r)))continue
+     if(spaces.get(cell)?.some(b=>overlap24(b,{x:X,y:Y,a:0,L:2*r,B:2*r})))continue
+     const e=nearest(X,Y)
+     if(e&&e.d<(e.w/2+r+.7)**2)continue
+     if(greenPlants.get(cell)?.some(q=>Math.hypot(X-q.X,Y-q.Y)<r+q.r+1))continue
+     bin(greenPlants,X-7,Y-7,X+7,Y+7,{X,Y,r})
+     if(tree)addProp(X,Y,r,rnd(Y)*6)
+     else put24(shrubGrid69,F(X/16)*1024+F(Y/16),[[X,Y],r,rnd(X)*6,0])
+     placed++
+   }
+ }
  const tools={
   farmyard(f){
    if(!f.closed)return false
@@ -481,6 +574,13 @@ function* sceneryV(staged,extra){
    if(f.local||f.id<0||t.area==='yes'||t.bicycle==='no'||t.access==='private'||t.tunnel&&t.tunnel!=='no')return false
    const dir=t['oneway:bicycle']||t.oneway
    cyclePaths86.push([f.id,surfaceR(f.id,t,f.p,null,false).w,f.p,dir==='yes'||dir==='1'?1:dir==='-1'?-1:0])
+  },
+  restaurant(f){
+   const {X,Y,t,id}=f
+   if(t.level&&+t.level!==0||t.location==='underground')return false
+   const uid=t.building?id+10000000:building(X,Y)?.id
+   const name=String(t.name||t.brand||'Restaurant').replaceAll('_',' ').trim()
+   shops.push({restaurant:true,q:[X,Y,name,uid,id],p:[[X,Y]]})
   },
   store(f){
    const X=f.X,Y=f.Y,t=f.t
@@ -531,29 +631,111 @@ function* sceneryV(staged,extra){
     else{g.beginPath();g.arc(0,0,B*.3,0,Math.PI*2);g.stroke()}
    })
   },
+  wasteBasket(f){
+   const [u,v]=f.id<0?f.p[0]:[f.X,f.Y]
+   baskets.push({u,v,id:f.uid,p:[[u,v]],a:nearest(u,v)?.a??rnd(f.id)*Math.PI})
+  },
+  bikeParking(f){
+   const rack=makeBikeRack(f)
+   if(!rack)return false
+   terrain.push({...f,bikeRack:rack})
+  },
+  parkingSpace(f){
+   const {t}=f
+   if(t.building||t.indoor==='yes'||+t.layer||+t.level||t.location==='underground'||['underground','multi-storey','rooftop'].includes(t.parking))return false
+   const blocks=spaceBlocks(f.X,f.Y)
+   if(!f.closed){
+     if(f.id>=0)return false
+     f=pointSpace(f,blocks)
+     if(!f)return false
+   }
+   const {X,Y}=f,length=2*f.L,width=2*f.B
+   if(width<1||length<2)return false
+   const count=Math.max(1,Math.min(30,parseInt(t.capacity,10)||1))
+   // Divide along the long edge for a row of bays, or across a short
+   // shared frontage when two side-by-side cars fit the original length.
+   const across=count>1&&width/count>=2.15&&length<=7&&Math.abs(width/count-2.6)<Math.abs(length/count-2.6)
+   const span=(across?width:length)/count,depth=across?length:width
+   const dividers=[]
+   reserve(spaces,{x:X,y:Y,a:f.a,L:length,B:width})
+   for(let i=0;i<count;i++){
+     const d=(i-(count-1)/2)*span
+     if(i&&span>=2)dividers.push(across?[f.at(-f.L,d-span/2),f.at(f.L,d-span/2)]:[f.at(d-span/2,-f.B),f.at(d-span/2,f.B)])
+     const [x,y]=across?f.at(0,d):f.at(d,0)
+     if(Math.max(span,depth)>8||Math.min(span,depth)>4.8||rnd(x*13+y*7)>.53)continue
+     const alongLength=across?depth>=span:span>=depth
+     const a=f.a+(alongLength?0:Math.PI/2)
+     const c=Math.cos(a),s=Math.sin(a)
+     for(let model=F(rnd(x-y)*4);model>=0;model--){
+       const box={x,y,a,L:fleet[model].L+.28,B:fleet[model].B+.28}
+       if(![-.5,.5].every(i=>[-.5,.5].every(j=>f.contains(x+c*i*box.L-s*j*box.B,y+s*i*box.L+c*j*box.B))))continue
+       if(!clearSpace(box,blocks)||(spaceCars.get(bucket(x,y))||[]).some(b=>overlap24(b,box)))continue
+       reserve(spaceCars,box)
+       parkCar(x,y,a+(rnd(x)>.5?Math.PI:0),model,F(rnd(y)*fleet[model].paint.length))
+       break
+     }
+   }
+   spacePaint.push({...f,parkingLot:true,draw(g){
+     g.fillStyle=asphalt64();g.fill('evenodd');g.clip('evenodd')
+     g.strokeStyle='#f2f1e6';g.lineWidth=.16;g.stroke()
+     for(const [a,b] of dividers)line(...a,...b,'#f2f1e6',.1)
+   }})
+  },
   parking(f){
    if(f.local||!f.closed||['underground','multi-storey','rooftop'].includes(f.t.parking)||f.t.building||f.B<2.3)return false
    const bays=[]
-   for(let j=-f.B+2.7;j<=f.B-2.2&&bays.length<150;j+=10.8)for(let i=-f.L+1.6;i<=f.L-1.2&&bays.length<150;i+=2.75){
-    const [X,Y]=f.at(i,j),e=nearest(X,Y)
-    if((e&&e.d<(e.w/2+2.6)**2)||building(X,Y)||![-1.3,1.3].every(dx=>[-2.35,2.35].every(dy=>f.contains(...f.at(i+dx,j+dy)))))continue
-    if(f.local&&originalPark[F(X/64)+','+F(Y/64)]?.some(q=>Math.hypot(X-q[0],Y-q[1])<5))continue
-    const a=f.a+Math.PI/2
-    bays.push([X,Y,a])
-    if(rnd(f.id+i*19+j*8)>.55)continue
-    const key=F(X/64)+','+F(Y/64)
-    if(!dynamicPark.has(key)){dynamicPark.add(key);parkedCells73[key]=[...(originalPark[key]||[])];}
-    parkedCells73[key].push([X,Y,a+(rnd(X)>.5?Math.PI:0),rnd(Y)>.6?1:0,F(rnd(X+Y)*5)])
+   function bay(X,Y,a,seed){
+     const box={x:X,y:Y,a,L:4.8,B:2.65},k=bucket(X,Y)
+     const c=Math.cos(a),s=Math.sin(a)
+     for(const i of [-2.4,0,2.4])for(const j of [-1.325,0,1.325]){
+       if(!f.contains(X+i*c-j*s,Y+i*s+j*c))return
+     }
+     if(spaces.get(k)?.some(b=>overlap24(b,box))||parkingProps.get(k)?.some(b=>overlap24(b,box)))return
+     if(!clearSpace(box,spaceBlocks(X,Y),true))return
+     for(const e of cemeteryPaths.get(k)||[]){
+       if(overlap24(box,{x:e.u+e.dx/2,y:e.v+e.dy/2,L:Math.sqrt(e.L),B:e.w,a:Math.atan2(e.dy,e.dx)}))return
+     }
+     reserve(spaces,box)
+     bays.push([X,Y,a])
+     if(rnd(seed)>.55)return
+     const model=F(rnd(X*7+Y)*3)
+     parkCar(X,Y,a+(rnd(X)>.5?Math.PI:0),model,F(rnd(X+Y)*fleet[model].paint.length))
    }
-   if(!bays.length)return false
+   // Anchor rows to internal access aisles, even when the lot outline
+   // steps in and out. Reserve explicit spaces before generating any bays.
+   const aisles=new Set()
+   for(let i=F(f.l/32);i<=F(f.r/32);i++)for(let j=F(f.u/32);j<=F(f.b/32);j++){
+     for(const e of segments.get(i+','+j)||[])if(e.aisle&&!e.raised)aisles.add(e)
+   }
+   for(const e of aisles){
+     const length=Math.sqrt(e.L),c=e.dx/length,s=e.dy/length
+     const mid=(f.X-e.u)*c+(f.Y-e.v)*s,radius=Math.hypot(f.L,f.B)
+     const start=Math.max(0,mid-radius),end=Math.min(length,mid+radius)
+     for(let d=1.4+Math.ceil(start/2.7)*2.7;d<=end-1.3&&bays.length<150;d+=2.7){
+       const u=e.u+c*d,v=e.v+s*d
+       if(!f.contains(u,v))continue
+       for(const side of [-1,1]){
+         const offset=side*(e.w/2+2.53)
+         bay(u-s*offset,v+c*offset,e.a+side*Math.PI/2,f.id+d*19+side*7+e.u)
+       }
+     }
+   }
+   // Retain the original grid for open lots and deeper sections beyond an aisle.
+   for(let j=-f.B+2.7;j<=f.B-2.2&&bays.length<150;j+=10.8)for(let i=-f.L+1.6;i<=f.L-1.2&&bays.length<150;i+=2.75){
+     const [X,Y]=f.at(i,j),e=nearest(X,Y)
+     if(e&&e.d<(e.w/2+2.6)**2)continue
+     bay(X,Y,f.a+Math.PI/2,f.id+i*19+j*8)
+   }
+   if(!bays.length&&!spaces.get(bucket(f.X,f.Y))?.some(b=>f.contains(b.x,b.y)))return false
    tools.decorate({...f,parkingLot:true},g=>{
     g.fillStyle=asphalt64();g.fill('evenodd');g.clip('evenodd')
     g.lineWidth=.11;g.strokeStyle='#e7e4d6'
-    for(const [x,y,a] of bays){g.save();g.translate(x,y);g.rotate(a);g.strokeRect(-2.45,-1.35,4.9,2.7);g.restore()}
+    for(const [x,y,a] of bays){g.save();g.translate(x,y);g.rotate(a);g.strokeRect(-2.4,-1.325,4.8,2.65);g.restore()}
    })
   },
   green(f){
    if(!f.closed||f.B<2)return false
+   if(f.t.landuse==='village_green')return plantGreen(f)
    const dense=f.t.natural==='wood'||f.t.landuse==='forest'
    const n=Math.min(300,Math.ceil(f.L*f.B/(dense?15:55)))
    for(let i=0;i<n;i++){
@@ -585,14 +767,16 @@ function* sceneryV(staged,extra){
  }
  // Prefer multipolygons with their holes over an identically tagged outer way.
  const cemeteryCandidates=candidates.filter(q=>q[0]==='Cemeteries').sort((a,b)=>b[2].holes.length-a[2].holes.length||String(a[2].uid).localeCompare(String(b[2].uid)));
- for(const [name,build,f] of cemeteryCandidates.concat(candidates.filter(q=>q[0]!=='Cemeteries'))){
+ const stalls=candidates.filter(q=>q[0]==='Parking spaces').sort((a,b)=>Number(b[2].closed)-Number(a[2].closed))
+ for(const [name,build,f] of cemeteryCandidates.concat(stalls,candidates.filter(q=>q[0]!=='Cemeteries'&&q[0]!=='Parking spaces'))){
   if(!(++workV%12))yield; if(build(f,tools)!==false){
-   statsWest[name][1]++;if(name!=='Greenery'&&name!=='Industry')matched.add(f.id)
+   statsWest[name][1]++;if(name!=='Greenery'&&name!=='Industry')matched.add(name==='Parking spaces'||name==='Restaurants'||name==='Waste baskets'?Math.abs(f.id):f.id)
    const d=Math.hypot(f.X-x,f.Y-y)
    if(!exampleWest[name]||exampleWest[name].d>d)exampleWest[name]={d,X:f.X,Y:f.Y,id:f.id}
   }
  }
- return {places,spansLocalU,terrain,crossings,signals,shops,pumps,bridgeRows,matched,railListR,statsWest,exampleWest,urban24,pedHouses40,signalBins40,shrubGrid69,graveV,cyclePaths86,playground79,eq97,soccer77,boules81,junctionV,dynamicPark,parkedCells73,cratesV,lanes,clearGrid28}
+ for(const f of spacePaint)terrain.push(f)
+ return {places,spansLocalU,terrain,baskets,crossings,signals,shops,pumps,bridgeRows,matched,railListR,statsWest,exampleWest,urban24,pedHouses40,signalBins40,shrubGrid69,graveV,cyclePaths86,playground79,eq97,soccer77,boules81,junctionV,dynamicPark,parkedCells73,cratesV,lanes,clearGrid28}
 }
 function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
  approachesByEdge40=new WeakMap()
@@ -626,7 +810,9 @@ function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
  trackCells=V.trackCells
  taxiPlaces=V.places
  surfaceWest=V.surfaceIndex
- nearStores40=index(shops);fuel.include(pumps)
+ wasteBaskets.near=V.basketIndex
+ restaurants.load(shops.filter(s=>s.restaurant))
+ nearStores40=index(shops.filter(s=>!s.restaurant));fuel.include(pumps)
  nearSignalApproaches40=index(signals);nearCrossings40=index(crossings)
  cycleReady86=false;cycleBins86.clear();cycleNodes86.clear();cyclists86.length=0
  for(const r of extra)if(r.lowerT)r.fixed=true
@@ -695,7 +881,9 @@ const originalFixed=new Map(fixed24);let revision=0;function* stageV(live){
    const w=Math.min(18,Math.max(3,parseFloat(t.width)||nominal))
    const marked=w>=9||(level>=3&&w>=5.5&&t.lanes!=='1')
    const one=t.oneway==='-1'?-1:(t.oneway==='yes'||t.junction==='roundabout'||h==='motorway')?1:0
-   roads.push({p,w,marked,lowerT:Math.min(0,layerT(t)),layerQ:t.layer||'0',bridgeR:!!t.bridge&&t.bridge!=='no',hiddenQ:!!(t.tunnel&&t.tunnel!=='no'),noStripeQ:t.junction==='roundabout'&&!(+t.lanes>1)||t.lanes==='1',l17:l,r17:r,t17:u,b17:b,ext:id})
+   const walk={street:cls==='residential'||cls==='living_street'||cls==='unclassified'&&t['zone:traffic']==='BE-VLG:urban',
+     name:t.name,sides:t.sidewalk,left:t['sidewalk:left'],right:t['sidewalk:right'],surface:t['sidewalk:surface']||t['sidewalk:both:surface']}
+   roads.push({p,w,marked,walk,aisle:cls==='service'||t.service==='parking_aisle',lowerT:Math.min(0,layerT(t)),layerQ:t.layer||'0',bridgeR:!!t.bridge&&t.bridge!=='no',hiddenQ:!!(t.tunnel&&t.tunnel!=='no'),noStripeQ:t.junction==='roundabout'&&!(+t.lanes>1)||t.lanes==='1',l17:l,r17:r,t17:u,b17:b,ext:id})
    meta.push(h==='track'||t.access==='private'||t.motor_vehicle==='no'?0:[level,parseInt(t.maxspeed)||[0,50,30,70,70,120][level],one,+t.lanes||2,0,+(t.junction==='roundabout'),p.map((pt,i)=>node(pt,i,id)),0,0,0,0]);continue
   }
   if(h&&/^(cycleway|footway|path|pedestrian|bridleway|steps)$/.test(h)||closed&&t.amenity==='parking'){
@@ -740,6 +928,7 @@ function* finishV(staged,geo){
  V.waterIndex=index(staged.waterways);yield
  V.propIndex=index(staged.scenery);yield
  V.surfaceIndex=index(V.terrain);yield
+ V.basketIndex=index(V.baskets)
  V.trackCells=new Map()
  for(const f of V.railListR){
   for(let i=1;i<f.p.length;i++){
@@ -967,7 +1156,7 @@ function plazaR(k,tiles,seen){
  }
 }
 const landSetS=new Set(/*@data terrain-ids*/null),outerS=new Set([296156288, 1370359247, 155888231, 155888808, 675172102, 319381305, 120777970, 320879147, 320879174, 778242039, 778242040, 778242041, 778242042, 313107396, 134443931, 272757831, 320485181, 320518820, 852044999, 1284964238, 120777957, 120777961, 320880543, 320880551, 771603234, 771603235, 874155186, 41767306, 320458364, 320458372, 320485177, 320485182, 771891062, 771891063, 771891064, 771891065, 771994161, 771994162, 771994163, 771994164, 771994165, 131338081, 319381320, 727870158, 183012085])
-function landColorS(t){return ({beach:'#dbc38e',sand:'#dbc38e',farmland:'#80954e',meadow:'#77964c',grass:'#628847',park:'#628847',forest:'#49683d',wood:'#49683d',water:'#537f91',industrial:'#8a877d',commercial:'#8a877d',residential:'#928c76',orchard:'#639048',grassland:'#77964c'}[t.natural==='water'&&!['lock_gate','dam','weir'].includes(t.landuse)?'water':t.landuse||t.natural||t.leisure])}
+function landColorS(t){return ({beach:'#dbc38e',sand:'#dbc38e',farmland:'#80954e',meadow:'#77964c',grass:'#628847',village_green:'#628847',park:'#628847',forest:'#49683d',wood:'#49683d',water:'#537f91',industrial:'#8a877d',commercial:'#8a877d',residential:'#928c76',orchard:'#639048',grassland:'#77964c'}[t.natural==='water'&&!['lock_gate','dam','weir'].includes(t.landuse)?'water':t.landuse||t.natural||t.leisure])}
 function orderS(a,b){
  const rank=f=>f.color==='#537f91'?2:f.color==='#928c76'?0:1
  const area=f=>(f.r-f.l)*(f.b-f.t)
@@ -1577,7 +1766,7 @@ function sampleV(ok){
  framesV=0;sinceV=now
 }
 
-return {parkingAt,get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
+return {bikeRacks:r=>surfaceWest(r).filter(f=>f.bikeRack),parkingAt,get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
  let name='',best=Infinity
  for(const [n,[a,b]] of Object.entries(towns)){const r=(a-u)**2+(b-v)**2;if(r<best){best=r;name=n}}
  return name

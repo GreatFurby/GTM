@@ -277,12 +277,6 @@ function plot16(q, h) {
     q.fillRect(x, y, w, h)
   }
 
-  function circle(color, u, v, r) {
-    q.beginPath();
-    q.arc(u, v, r, 0, 7);
-    q.fillStyle = color;
-    q.fill()
-  }
   rect(hard ? (type === 4 ? concrete652() : asphalt64()) : ['#88a655', '#789752', '#93ad60', '#80a161', '#9bb367'][Math.floor(
     seed * 5)], -W, -R, W * 2, F + R)
   if (!hard) {
@@ -306,33 +300,7 @@ function plot16(q, h) {
     }
     rect('#cdbda4', -.55, 0, 1.1, F + .1)
     rect(frontagePattern('slab'), -.55, 0, 1.1, F + .1)
-    const patio = 3.1 + seed * 2.7
-    rect('#806e59', -patio / 2 - .14, -rear - 3.1, patio + .28, 5)
-    rect(seed > .62 ? '#c18c6c' : '#d7c3a9', -patio / 2, -rear - 3, patio, 5)
-    for (let k = 0; k < 5; k++) rect('#74675740', -patio / 2, -rear - 3 + k * .68, patio, .07)
-    const edge = -side * (Math.min(w, 5) - .55)
-    for (let k = 0; k < 8; k++) {
-      const v = -rear - 1 - k * .53
-      circle('#426333', edge, v, .51);
-      circle(['#fff1c8', '#f59c79', '#dc6176', '#c7b5ee'][Math.floor(seed * 4)], edge - .14, v - .12, .23)
-    }
-    const n = -rear - 8
-    const fits = (w, h) => [-w, w].every(u => [n - h, n + h].every(v => inside(shape, u, v)))
-    if (seed > .9 && fits(2.45, 4)) {
-      rect('#ede2c5', -2.2, n - 3.8, 4.4, 7.6);
-      rect('#419699', -1.86, n - 3.46, 3.72, 6.92)
-      rect('#65ccce', -1.59, n - 3.23, 3.45, 6.69)
-      for (let k = 0; k < 5; k++) rect('#e3ffff88', -.9 + Math.sin(k) * .6, n - 2 + k, .95, .1)
-    } else if (seed > .77 && fits(2.2, 2.2)) {
-      circle('#28382660', .65, n + .65, 1.98);
-      circle('#327491', 0, n, 1.9);
-      circle('#253d44', 0, n, 1.54)
-    } else if (seed > .56 && fits(2, 2.2)) {
-      for (let k = 0; k < 4; k++) {
-        rect('#795538', k * .88 - 1.8, n - 2, .74, 4)
-        for (let j = 0; j < 6; j++) circle('#60823c', k * .88 - 1.45, n - 1.65 + j * .65, .29)
-      }
-    }
+    gardens16.ground(q,h)
   }
   q.restore()
 }

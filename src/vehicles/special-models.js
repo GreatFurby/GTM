@@ -21,6 +21,140 @@ function monsterWheels(q,o,warp){
   }
 }
 
+function makeBikeRack(f){
+  if(f.t.indoor==='yes'||f.t.location==='underground'||f.t.access==='no')return
+  const capacity=parseInt(f.t.capacity,10)
+  const slots=Math.max(1,Math.min(6,capacity>0?capacity:4,f.L?Math.floor(2*f.L/.85):4))
+  const rack=[]
+  for(let i=0;i<slots;i++){
+    const offset=(i-(slots-1)/2)*.85
+    const [x,y]=f.at(offset,0)
+    if(f.closed&&!f.contains(x,y))continue
+    const m=fleet[i%3===2?24:22]
+    const empty=slots>=3&&i===1
+    const bike=make24(m,(Math.abs(f.id)+i*2)%6,x,y,f.a+Math.PI/2)
+    bike.parkingKey='rack:'+f.uid+'/'+i
+    rack.push({offset,bike,empty})
+  }
+  if(rack.length)return rack
+}
+
+// Keep impacts across streaming refreshes without retaining unloaded scenery.
+const fallenBikes=new Map()
+function rackSlots(f){
+  return f.bikeRack.filter(({bike})=>{
+    const {x,y,a,L,B}=bike
+    return !wall24({x,y,a,L:L+.9,B:B+.9},blocks24.get((x>>6)*512+(y>>6))||[])
+  })
+}
+function rackBikePose(bike,hit,t){
+  return {...bike,x:bike.x+t*hit.dx,y:bike.y+t*hit.dy,a:bike.a+hit.side*t*1.1}
+}
+function nearbyRackBikes(radius,add){
+  for(const f of stream99.bikeRacks(radius)){
+    if(Math.hypot(f.X-x,f.Y-y)>radius)continue
+    for(const {bike,empty} of rackSlots(f)){
+      if(empty||claimedBays.has(bike.parkingKey))continue
+      const hit=fallenBikes.get(bike.parkingKey)
+      add(hit?rackBikePose(bike,hit,1):bike)
+    }
+  }
+}
+function bikePush(bike,dx,dy,now){
+  const speed=Math.hypot(dx,dy)
+  if(speed<.05)return
+  const push=Math.min(2,.45+speed*.09)/speed
+  return {time:now,dx:dx*push,dy:dy*push,side:dx*Math.sin(bike.a)-dy*Math.cos(bike.a)<0?-1:1}
+}
+function hitRackBikes(o,now){
+  const radius=rearReach24(o.m)+6
+  nearbyRackBikes(radius,bike=>{
+    if(fallenBikes.has(bike.parkingKey)||!contact24(o,bike))return
+    const hit=bikePush(bike,vx,vy,now)
+    if(!hit)return
+    fallenBikes.set(bike.parkingKey,hit)
+    if(fallenBikes.size>512)fallenBikes.delete(fallenBikes.keys().next().value)
+  })
+}
+function drawBikeRacks(now,radius){
+  for(const f of stream99.bikeRacks(radius)){
+    if(Math.hypot(f.X-x,f.Y-y)>radius)continue
+    g.save();g.translate(f.X,f.Y);g.rotate(f.a)
+    const slots=rackSlots(f)
+    for(const {offset} of slots){
+      g.fillStyle='#455059';g.fillRect(offset-.425,.59,.85,.1)
+      g.fillStyle='#bbc6cb';g.fillRect(offset-.425,.59,.85,.04)
+      for(const side of [-.11,.11]){
+        g.fillStyle='#48535b';g.fillRect(offset+side-.04,.36,.08,.51)
+        g.fillStyle='#d3dcde';g.fillRect(offset+side-.04,.36,.04,.5)
+      }
+    }
+    g.restore()
+    for(const {bike,empty} of slots){
+      const key=bike.parkingKey
+      if(empty||claimedBays.has(key))continue
+      const hit=fallenBikes.get(key)
+      const t=hit?1-Math.max(0,1-(now-hit.time)/360)**2:0
+      const pose=hit?rackBikePose(bike,hit,t):bike
+      g.save();g.translate(pose.x,pose.y);g.rotate(pose.a)
+      if(hit)drawFallenBike(g,bike,hit.side,t)
+      else bikeDraw82(g,bike,true)
+      g.restore()
+    }
+  }
+}
+
+function drawBikeFall(q,o,fall){
+  const t=1-Math.max(0,1-fall.t/.36)**2
+  drawFallenBike(q,o,fall.side,t)
+}
+
+// Project the wheel circles and frame as the bike rolls onto its side.
+function drawFallenBike(q,o,side,t){
+  const tilt=t*Math.PI/2,flat=Math.sin(tilt),upright=Math.cos(tilt)
+  const r=o.m.i===23?.244:.329,hub=o.m.L/2-r
+  const paint=o.m.paint[o.color],rubber='#171c20',metal='#b5c1c6'
+  const axle=.19*flat,seat=-.39*flat,head=-.45*flat
+  q.save();q.scale(1,side);q.lineCap='round'
+  function line(x,y,u,v,w,color){
+    q.beginPath();q.moveTo(x,y);q.lineTo(u,v);q.lineWidth=w;q.strokeStyle=color;q.stroke()
+  }
+  for(const x of [-hub,hub]){
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/8,dx=r*Math.cos(a),dy=r*flat*Math.sin(a)
+      line(x-dx,axle-dy,x+dx,axle+dy,.009,metal)
+    }
+    q.beginPath();q.ellipse(x,axle,r-.03,(r-.03)*flat,0,0,2*Math.PI)
+    q.strokeStyle=rubber;q.lineWidth=o.m.i===24?.08:o.m.i===25?.044:.055;q.stroke()
+    line(x-.025,axle,x+.025,axle,.064,rubber)
+  }
+  if(o.m.i===22){
+    line(-hub,axle,-.76,-.22*flat,.022,metal)
+    line(-hub,axle,-.4,-.22*flat,.022,metal)
+    line(-.79,-.22*flat,-.33,-.22*flat,.046,metal)
+    line(-.79,-.22*flat,-.76,-.22*flat,.05,'#c82328')
+  }
+  const crank=.23*flat
+  line(-hub,axle,-.03,crank,.036,metal)
+  line(-hub,axle,-.24,seat,.037,paint)
+  line(-.24,seat,-.03,crank,.05,paint)
+  line(-.24,seat,.32,head,.052,paint)
+  line(-.03,crank,.36,head+.1*flat,.056,paint)
+  line(.32,head,hub,axle,.045,metal)
+  line(-.33,seat,-.14,seat,.085,rubber)
+  line(-.03,crank,.09,crank+.09*flat,.035,metal)
+  line(.05,crank+.09*flat,.13,crank+.09*flat,.05,rubber)
+  line(.32,head,.39,head-.07*flat,.04,metal)
+  const bar=o.B*.45*upright
+  line(.39,head-.07*flat-bar,.39,head-.07*flat+bar,.045,rubber)
+  if(o.m.i===25){
+    q.beginPath();q.moveTo(.39,head-.07*flat)
+    q.bezierCurveTo(.59,head-.1*flat,.58,head+.13*flat,.36,head+.1*flat)
+    q.strokeStyle=rubber;q.lineWidth=.043;q.stroke()
+  }
+  q.restore()
+}
+
 function bikeDraw82(q,o,bare=false){
   const {m}=o,i=m.i-22,B=m.B,paint=m.paint[o.color],phase=o.pedal82||0
   const road=i===3,bmx=i===1,trail=i===2,city=i===0
@@ -41,6 +175,7 @@ function bikeDraw82(q,o,bare=false){
     if(bmx)tube(0,-.153,0,.153,.039,black)
     q.restore()
     tube(-f,s*.044,-.035,s*.057,.035,paint)
+    if(road)tube(-f,s*.054,saddle,s*.092,.045,paint)
     tube(f,s*.055,.28,s*.036,trail?.059:.033,paint)
     if(trail)tube(f-.1,s*.052,f-.04,s*.055,.045,'#ffb72b')
     const pedal=.135*Math.cos(phase)*s
@@ -66,7 +201,10 @@ function bikeDraw82(q,o,bare=false){
     tube(0,0,x,v*.68,.035,steel)
     tube(x,v*.68,x,v,.05,black)
     tube(x,v*.72,x+.046,v*.54,.019,black)
-    if(road)tube(x,v,x-.169,v,.041,black)
+    if(road){
+      tube(x,v,x-.169,v,.045,black)
+      tube(x-.169,v,x-.169,v*.78,.043,black)
+    }
     if(bmx)tube(-.035,0,-.035,v*.65,.024,paint)
   }
   if(city)tube(.056,-.03,.056,.03,.044,'#fff6b8')

@@ -127,7 +127,7 @@ const figure15=(()=>{
       const root=[lean-twist*s,s*shoulder+sway,chest-.017]
       const elbow=[ride?lean+.05:swim?.12:lean-.076-s*wave*(run?.23:.155),
         s*(ride?.335:swim?.59:run?.304:.264+fall*.25),chest-(swim?.06:run?.214:.292)]
-      const hand=[bike?(pose==='race'?.375:.455):horse?.55:swim?s*wave*.65:elbow[0]+(run?.235:.183)-s*wave*.11,
+      const hand=[bike?(pose==='race'?.47:.455):horse?.55:swim?s*wave*.65:elbow[0]+(run?.235:.183)-s*wave*.11,
         s*(bike?width*.445:horse?.22:swim?.64:run?.235:.276+fall*.27),
         ride?1.06:swim?1.34:run?chest-.15-s*wave*.16:waist-.095+Math.abs(wave)*.08]
       if(pose==='drive'){

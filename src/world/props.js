@@ -137,6 +137,66 @@ function disc(u, v, r, color) {
   g.fill()
 }
 
+function lampLens(color){
+  g.beginPath();g.roundRect(-.34,-.156,.68,.312,.095)
+  g.fillStyle=color;g.fill()
+}
+
+// U,V is the projected mast tip. The bend ends at full height.
+function streetLamp(u,v,U,V,t,z,broken=false){
+  const dx=U-u,dy=V-v,detail=z>=16
+  g.save();g.translate(u,v)
+  g.lineCap='round'
+  disc(.035,.045,.276,'#18212a55')
+  disc(0,0,.255,'#25323a')
+  disc(-.01,-.015,.213,'#879599')
+  if(detail)for(const i of [-1,1])for(const j of [-1,1])disc(i*.126,j*.126,.032,'#37464b')
+  disc(0,0,.153,'#394950')
+  g.save();g.rotate(Math.atan2(dy,dx))
+  const length=Math.hypot(dx,dy)*.82
+  if(length>.01){
+    g.beginPath();g.moveTo(0,-.139);g.lineTo(length,-.087)
+    g.lineTo(length,.087);g.lineTo(0,.139);g.closePath()
+    g.fillStyle='#394950';g.fill()
+    line(0,-.023,length,-.013,'#94a5aa',.116)
+    if(detail)line(0,-.062,length,-.05,'#e1e8e5',.033)
+    line(0,0,length*.14,0,'#394950',.254)
+    line(0,-.045,length*.14,-.045,'#667a81',.064)
+  }
+  g.restore()
+  g.translate(dx,dy);g.rotate(t)
+  const c=Math.cos(t),s=Math.sin(t),reach=broken?1.6:1.9
+  const bx=-.18*(dx*c+dy*s),by=.18*(dx*s-dy*c)
+  function arm(offset,width,color){
+    g.beginPath();g.moveTo(bx,by+offset)
+    g.quadraticCurveTo(0,offset,.4,offset);g.lineTo(reach-.52,offset)
+    g.strokeStyle=color;g.lineWidth=width;g.stroke()
+  }
+  arm(0,.178,'#34434a');arm(-.014,.115,'#98a9ae')
+  if(detail)arm(-.043,.032,'#e1ebe9')
+  g.translate(reach,0)
+  g.fillStyle='#42535a';g.fillRect(-.78,-.108,.28,.216)
+  g.fillStyle='#86979c';g.fillRect(-.745,-.085,.17,.052)
+  // Cast aluminium housing, narrow at the mounting socket.
+  g.beginPath();g.moveTo(-.64,-.105)
+  g.bezierCurveTo(-.43,-.29,-.16,-.275,.29,-.244)
+  g.bezierCurveTo(.59,-.22,.59,.22,.29,.244)
+  g.bezierCurveTo(-.16,.275,-.43,.29,-.64,.105)
+  g.closePath();g.fillStyle='#2c393f';g.fill()
+  if(detail){
+    g.beginPath();g.moveTo(-.57,-.105);g.quadraticCurveTo(-.36,-.275,.29,-.21)
+    g.strokeStyle='#a7b9ba';g.lineWidth=.025;g.stroke()
+    for(let i=0;i<3;i++)line(-.55+i*.055,-.074,-.55+i*.055,.074,'#687980',.021)
+  }
+  lampLens(broken?'#788484':'#e6dabb')
+  if(detail&&!broken){
+    for(let i=0;i<6;i++)for(const j of [-1,1]){
+      g.fillStyle='#fff9de';g.fillRect(-.29+i*.1,j*.062-.043,.08,.086)
+    }
+  }
+  g.restore()
+}
+
 function roadside(w, h, z) {
   const rx = w / (2 * z) + 10,
     ry = h / (2 * z) + 10
@@ -159,17 +219,93 @@ function roadside(w, h, z) {
       g.strokeStyle = '#10192270';
       g.lineWidth = .38;
       g.stroke()
-      disc(0, 0, .49, '#212b31');
-      disc(0, 0, .3, '#b4bfc0')
-      g.rotate(t);
-      g.fillStyle = '#283136';
-      g.fillRect(0, -.23, 1.9, .46)
-      g.fillStyle = '#bec9cb';
-      g.fillRect(0, -.14, 1.9, .24)
-      disc(1.9, 0, .83, '#ffec982e');
-      disc(1.9, 0, .52, '#394047');
-      disc(1.9, 0, .38, '#ffeb9e')
       g.restore()
+      streetLamp(u,v,u,v,t,z)
     }
   }
 }
+
+// Project a ribbed steel bin along its axis, from the foot to the rolled rim.
+const wasteBaskets=(()=>{
+  const fallen=new Map()
+  const finishes=[
+    ['#152e2b','#306052','#63917b'],
+    ['#20272d','#42525d','#8799a0'],
+    ['#24392c','#456349','#8ca277']
+  ]
+  function impact(now){
+    const speed=Math.hypot(vx,vy)
+    if(speed<.15)return
+    for(const bin of wasteBaskets.near(impactPart.L+2)){
+      if(fallen.has(bin.id)||!pedPointInCar40(bin.u,bin.v,impactPart,.285))continue
+      const a=Math.atan2(vy,vx),c=Math.cos(a),s=Math.sin(a)
+      let slide=0
+      const blocks=blocks24.get((bin.u>>6)*512+(bin.v>>6))||[]
+      for(let d=.2;d<=Math.min(4,.3+speed*.19);d+=.2){
+        if(wall24({x:bin.u+c*(d+.45),y:bin.v+s*(d+.45),a,L:1.04,B:.62},blocks))break
+        slide=d
+      }
+      fallen.set(bin.id,{now,a,slide})
+      if(fallen.size>512)fallen.delete(fallen.keys().next().value)
+    }
+  }
+  function model(bin,hit,now,lens,z){
+    const {u,v,id}=bin,[dark,body,light]=finishes[Math.floor(rnd(id)*3)]
+    const t=hit?Math.min(1,(now-hit.now)/710):0
+    const tilt=Math.min(1,t*1.72)*Math.PI/2
+    const flat=Math.sin(tilt),up=Math.cos(tilt)
+    const a=hit?.a??bin.a,c=Math.cos(a),s=Math.sin(a)
+    const travel=hit?hit.slide*t*(2-t):0
+    const U=u+c*travel,V=v+s*travel
+    const dx=.96*(c*flat+(U-x)*up/lens),dy=.96*(s*flat+(V-y)*up/lens)
+    const L=Math.hypot(dx,dy),axis=Math.atan2(dy,dx)
+    const sx=.95*sunShadow28.x*up+c*flat,sy=.95*sunShadow28.y*up+s*flat
+    g.save();g.lineCap='round'
+    line(U,V,U+sx,V+sy,'#0c182754',.57)
+    g.translate(U,V);g.rotate(axis)
+    function oval(d,r,b,color){
+      g.fillStyle=color;g.beginPath();g.ellipse(d,0,r,b,0,0,2*Math.PI);g.fill()
+    }
+    const cap=Math.max(.08,up/Math.hypot(1,L*up))
+    oval(0,.27*cap,.27,'#1a2325')
+    if(L>.015){
+      const steel=g.createLinearGradient(0,-.294,0,.294)
+      for(const [k,color] of [[0,dark],[.21,body],[.37,light],[.59,body],[1,dark]])steel.addColorStop(k,color)
+      // Wrap the ribs and bands around the visible half of the cylinder.
+      const back=d=>-.274*cap*Math.sqrt(Math.max(0,1-(d/.274)**2))
+      function band(from,to,r,color){
+        g.fillStyle=color;g.beginPath()
+        g.ellipse(from,0,r*cap,r,0,Math.PI/2,1.5*Math.PI)
+        g.ellipse(to,0,r*cap,r,0,1.5*Math.PI,Math.PI/2,true)
+        g.closePath();g.fill()
+      }
+      band(0,L,.274,steel)
+      if(z>12)for(const d of [-.235,-.18,-.103,-.012,.084,.17,.232]){
+        line(back(d),d,L+back(d),d,'#0c181d85',.017)
+        line(back(d),d-.012,L+back(d),d-.012,'#ffffff3d',.009)
+      }
+      band(0,L*.10,.283,dark)
+      band(L*.83,L,.29,dark)
+      band(L*.8,L*.83,.275,'#b9c5be')
+      if(L>.45){
+        g.fillStyle='#ebd9a1';g.fillRect(L*.48,-.104,.16,.208)
+        g.fillStyle=dark;g.fillRect(L*.52,-.065,.083,.13)
+      }
+    }
+    g.translate(L,0);g.scale(cap,1);g.rotate(bin.a-axis)
+    disc(0,0,.318,'#192427');disc(0,0,.298,'#abb8b4')
+    disc(0,.012,.28,dark);disc(0,0,.263,body)
+    g.fillStyle='#152223';g.beginPath();g.roundRect(-.216,-.164,.432,.328,.105);g.fill()
+    g.fillStyle='#090f12';g.beginPath();g.roundRect(-.185,-.125,.37,.242,.077);g.fill()
+    line(-.134,.136,.134,.136,light,.023)
+    if(z>14)for(const side of [-1,1])disc(side*.247,0,.017,'#d7ded6')
+    g.restore()
+  }
+  function draw(w,h,z,now){
+    const rx=w/(2*z)+6,ry=h/(2*z)+6,lens=depth?Math.max(65,innerWidth/(2*z)*1.25):Infinity
+    for(const bin of wasteBaskets.near(Math.max(rx,ry))){
+      if(Math.abs(bin.u-x)<=rx&&Math.abs(bin.v-y)<=ry)model(bin,fallen.get(bin.id),now,lens,z)
+    }
+  }
+  return {near:()=>[],draw,impact}
+})()

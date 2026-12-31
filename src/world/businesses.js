@@ -31,7 +31,8 @@ function storePaint40(w,h,z){
  const byId=new Map(buildings.map(p=>[p.uid,p]));
  for(const {q:[X,Y,name,id]} of nearStores40(Math.max(rx,ry)+30)){
   if(Math.abs(X-x)>rx || Math.abs(Y-y)>ry)continue;
-  const p=byId.get(id)||buildings.find(b=>inside(b,X,Y));if(!p){businessLabel40(X,Y,0,name,6,1);continue}
+  const p=byId.get(id)||buildings.find(b=>inside(b,X,Y));if(p&&restaurants.front(p))continue
+  if(!p){businessLabel40(X,Y,0,name,6,1);continue}
   let best=Infinity,edge=null;
   for(let i=0;i<p.length;i++){
    const A=p[i],B=p[(i+1)%p.length],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);
