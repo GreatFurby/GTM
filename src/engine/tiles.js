@@ -313,19 +313,47 @@ function render17(fields, w, h, z) {
     })
   }
   closePaint17=roadView
+  // The rotated bounding box includes whole cells outside the screen.
+  // Project onto the two screen axes too, retaining rail and shake margins.
+  const cA=Math.cos(cam.a),sA=Math.sin(cam.a)
+  const margin=50*(Math.abs(cA)+Math.abs(sA))+8+16/z
+  const across=innerWidth/(2*z)+margin,along=innerHeight/(2*z)+margin
+  function inView(i,j,u,v){
+    const du=i*100+50-u,dv=j*100+50-v
+    return Math.abs(du*sA-dv*cA)<=across&&Math.abs(du*cA+dv*sA)<=along
+  }
+  // Protect existing visible tiles before a new row starts recycling canvases.
+  function touch(i,j){
+    const key=i*512+j
+    for(const cache of [atlas,boundaries]){
+      const tile=cache.get(key)
+      if(tile){cache.delete(key);cache.set(key,tile)}
+    }
+  }
+  for(let i=l;i<=r;i++)for(let j=t;j<=b;j++)if(inView(i,j,X,Y))touch(i,j)
   for (let i = l; i <= r; i++)
-    for (let j = t; j <= b; j++) loadTile(i, j, true)
-  // Spread work on upcoming rows and columns over multiple frames.
+    for (let j = t; j <= b; j++) if(inView(i,j,X,Y))loadTile(i,j,true)
+  // Only prefetch as many cells as can stay resident. Otherwise a diagonal
+  // approach cycles through the same missing cells every frame.
   const dx = vx * .75,
     dy = vy * .75
   if (Math.abs(dx) + Math.abs(dy) > 1) {
-    ahead: for (let i = Math.floor((X + dx - rx) / 100); i <= Math.floor((X + dx + rx) / 100); i++)
+    const upcoming=[]
+    for (let i = Math.floor((X + dx - rx) / 100); i <= Math.floor((X + dx + rx) / 100); i++)
       for (let j = Math.floor((Y + dy - ry) / 100); j <= Math.floor((Y + dy + ry) / 100); j++) {
-        if (!atlas.has(i * 512 + j)) {
-          loadTile(i, j, false);
-          break ahead
-        }
+        if(!inView(i,j,X+dx,Y+dy))continue
+        if(i>=l&&i<=r&&j>=t&&j<=b&&inView(i,j,X,Y))continue
+        const tx=i<l?(X-rx-(i+1)*100)/-dx:i>r?(i*100-X-rx)/dx:0
+        const ty=j<t?(Y-ry-(j+1)*100)/-dy:j>b?(j*100-Y-ry)/dy:0
+        upcoming.push({i,j,time:Math.max(tx,ty)})
       }
+    upcoming.sort((a,b)=>a.time-b.time)
+    let next
+    for(const cell of upcoming.slice(0,cap17-list.length)){
+      if(atlas.has(cell.i*512+cell.j))touch(cell.i,cell.j)
+      else if(!next)next=cell
+    }
+    if(next)loadTile(next.i,next.j,false)
   }
   x = X;
   y = Y;
