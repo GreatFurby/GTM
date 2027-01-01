@@ -44,6 +44,8 @@ const driveSave=(()=>{
     const foot=!!onFoot?.road?.player.destroyed
     const road=foot?{x,y,a,player:onFoot.road.player,deck19}:onFoot?.road||pilot?.road||railCab.parked||{x,y,a,player,deck19}
     const car=road.player
+    // Keep the postal vehicle checkpoint even mid-round. Only free roam resumes.
+    if(delivery.active&&!car.postVan)return
     if(![road.x,road.y,road.a].every(Number.isFinite))return
     let deckHeight=road.deckHeight??null
     if(road.deck19){
@@ -51,9 +53,9 @@ const driveSave=(()=>{
       if(p)deckHeight=height20(road.deck19,p.s)
     }
     const dest=race52.destination
-    const gps=dest?.streetGoal&&!dest.taxi?{x:dest.x,y:dest.y,name:dest.name}:null
+    const gps=dest?.streetGoal&&!dest.taxi&&!dest.delivery?{x:dest.x,y:dest.y,name:dest.name}:null
     const value=JSON.stringify({x:road.x,y:road.y,a:road.a,deckHeight,sky:sky(),gps,foot,wrecks:carBlast.snapshot(),
-      fuel:car.fuel,model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot(),
+      fuel:car.fuel,postVan:car.postVan,model:car.m.name,index:car.m.i,color:car.color,rail:railTraffic.snapshot(),
       // A destroyed car must not explode again when resuming the road checkpoint.
       ...(!car.destroyed&&{condition:car.condition,dents:car.dents,tailDents:car.tailDents,busDents:car.busDents,fuse:car.fuse})})
     if(value===last)return
@@ -71,7 +73,8 @@ const driveSave=(()=>{
     if(!raw)return
     const q=JSON.parse(raw)
     if(!q||![q.x,q.y,q.a].every(Number.isFinite)||Math.max(Math.abs(q.x),Math.abs(q.y))>200000)return
-    const model=fleet[q.index]?.name===q.model?fleet[q.index]:fleet.find(m=>m.name===q.model)
+    const saved=fleet[q.index]?.name===q.model?fleet[q.index]:fleet.find(m=>m.name===q.model)
+    const model=q.postVan===true&&saved===fleet[8]?postVanModel:saved
     if(!model||!Number.isInteger(q.color))return
     const road={x:q.x,y:q.y,a:q.a,player:make24(model,q.color,q.x,q.y,q.a),
       deckHeight:Number.isFinite(q.deckHeight)?q.deckHeight:null,deck19:null,bankT:null,under19:false}

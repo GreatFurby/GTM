@@ -837,7 +837,7 @@ function stopGPS(){
 }
 function navigate(goal,prepared){
  if(race)return 'Finish the race before starting GPS.'
- if(!goal.taxi&&dist(here(),goal)<9){stopGPS();return 'You are already here.'}
+ if(!goal.taxi&&!goal.delivery&&dist(here(),goal)<9){stopGPS();return 'You are already here.'}
  const edges=prepared||streetGPS.route(goal)
  if(!edges?.length)return 'No connected route. Try a nearby public street.'
  gps={...goal,streetGoal:true}
@@ -846,7 +846,7 @@ function navigate(goal,prepared){
 function reroute(){
  if(gps.streetGoal){
   const error=navigate(gps)
-  if(error){stopGPS();flash(error)}
+  if(error){stopGPS();flash(delivery.active?'Geen route gevonden. Rij naar een openbare weg.':error)}
   return
  }
  nav=directions(fromCar(),gps);cool=clock+1.6
@@ -855,7 +855,7 @@ function reroute(){
 function tick(dt){
  clock+=dt;route=null
  if(gps?.streetGoal&&!race){
-  if(!gps.taxi&&dist(here(),gps)<9){stopGPS();flash('Destination reached')}
+  if(!gps.taxi&&!gps.delivery&&dist(here(),gps)<9){stopGPS();flash('Destination reached')}
  }else if(gps&&!race){
   if(gps.expires<=clock||!stream99.covers(gps.x,gps.y)){gps=nav=null;flash('Entry closed')}
   else if(network!==stream99.revision&&!stream99.audit().busy&&!stream99.audit().pending){syncRoads();if(!events.includes(gps)){gps=nav=null;flash('Route unavailable')}}
@@ -1071,7 +1071,7 @@ function labels54(w,h,z,heading){
 function overlay(w,h,z,heading){
  g.save();g.translate(w/2,h/2);g.rotate(heading);g.scale(z,z);g.translate(-cam.x,-cam.y)
  g.lineCap='round';g.lineJoin='round'
- if(!race&&gps&&!gps.taxi)for(let r of [gps])if(dist(r,here())<180){
+ if(!race&&gps&&!gps.taxi&&!gps.delivery)for(let r of [gps])if(dist(r,here())<180){
   g.shadowColor=gold;g.shadowBlur=14;ring(r,6.5,gold,z)
   g.save();g.translate(r.x,r.y);g.rotate(-heading);g.scale(1/z,1/z)
   g.textAlign='center';g.fillStyle=gold;g.font='900 16px system-ui';g.fillText(r.streetGoal?'⚑  GPS':'⚑  START',0,-2);g.restore()
@@ -1115,11 +1115,12 @@ function overlay(w,h,z,heading){
  taxi.draw(z,heading)
  g.restore()
  if(race)labels54(w,h,z,heading)
- hud.hidden=!taxi.visible&&!route&&until<=clock
+ hud.hidden=!delivery.active&&!taxi.visible&&!route&&until<=clock
  if(!hud.hidden){
   $('rLine').textContent=line
   $('rNav').textContent=until>clock?notice:msg
   taxi.hud()
+  if(delivery.active)delivery.navigation(msg)
  }
  if(count){
   g.save();g.fillStyle='#061320d9';g.beginPath();g.arc(w/2,h*.31,42,0,7);g.fill()
@@ -1135,7 +1136,7 @@ refreshWaterP(){water57=fields.filter(f=>f.color==='#537f91');waterCells58.clear
  }
 },holds:k=>!!gps&&!gps.streetGoal&&stream99.covers(gps.x,gps.y)&&gps.packs.has(k),hit61,get noTraffic61(){return race&&!race.traffic},removeCar(o){const i=bots.indexOf(o);if(i>=0){bots.splice(i,1);if(race)race.total--}},reset61(){if(race&&!race.result&&race.time>=0)race.stats.recoveries++},get results(){return race?.result},age60,suppressed60,vehicles,near,tiles57,paint54,tick,overlay,mini,cars,end,get paused(){return panel.open||drivingMap.open},get running(){return !!race&&!race.result&&race.time>=0},get locked(){return race&&race.time<0}}
 })()
-const originalReset52=reset;reset=()=>{taxi.cancel();race52.end();spider.reset();originalReset52()}
+const originalReset52=reset;reset=()=>{delivery.cancel();taxi.cancel();race52.end();spider.reset();originalReset52()}
 layout();
 driveSave.start().finally(()=>{
   stream99.tick();requestAnimationFrame(frame)

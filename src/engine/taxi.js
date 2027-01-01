@@ -33,7 +33,9 @@ const taxi=(()=>{
     if(distance(anchor)<60)passengerSound(shift.pitch,panic,speech.length)
   }
   function menu(){
-    $('rBtn').disabled=!!shift
+    $('rBtn').disabled=!!shift||delivery.active||delivery.busy
+    button.disabled=delivery.active||delivery.busy
+    $('postBtn').disabled=!!shift||delivery.busy
     button.firstChild.nodeValue=shift?'Taxidienst beëindigen':'Taxi'
     button.querySelector('small').textContent=shift?('Ritten: '+shift.trips+' · Sterren: '+shift.score.toLocaleString('nl-BE')):'Haal passagiers op en verdien sterren'
   }

@@ -15,8 +15,13 @@ function driveZoom(mps) {
   if(typeof player!=="undefined" && player?.m?.category===5 && player.m.bus){const len=length24(player.m);return Math.min(mobile?8.6:15.5,Math.min(innerWidth,innerHeight)*.76/(len+12))*(1-.12*Math.min(1,Math.abs(mps)/(player.m.max/3.6)))}
   const k = Math.min(1, Math.abs(mps) / (mobile ? 48 : 120 / 3.6))
   const eased = k * k * (3 - 2 * k)
-  // px per metre: [standing still, at top speed]. Was 12.5 -> 8.3 on desktop and 6.9 -> 4.8 on touch.
-  return mobile ? 8.6 - 2.3 * eased : 15.5 - 4.6 * eased
+  const normal=mobile ? 8.6 - 2.3 * eased : 15.5 - 4.6 * eased
+  // Keep the normal chase curve above 15 km/h. Ignore small idle movement.
+  const kmh=Math.abs(mps)*3.6
+  if(kmh>=15||player?.m.category!==0)return normal
+  const t=Math.min(1,(15-kmh)/13)
+  const close=Math.min(normal*2.5,Math.min(innerWidth,innerHeight)*.39/player.m.L)
+  return normal+Math.max(0,close-normal)*t*t*(3-2*t)
 }
 const c = document.querySelector('canvas');
 let g = c.getContext('2d');

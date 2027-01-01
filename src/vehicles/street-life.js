@@ -31,7 +31,7 @@ const streetLife=(()=>{
     o.empty=true;o.spin25=0;o.braking=false
     remembered.push(o)
     if(remembered.length>cfg.keep){
-      const oldest=remembered.shift()
+      const [oldest]=remembered.splice(remembered.findIndex(b=>!delivery.owns(b)),1)
       if(active(oldest))local.push(oldest)
       else releaseSource(oldest)
     }
@@ -94,6 +94,7 @@ const streetLife=(()=>{
   function nearby(u,v,r){
     const rows=[]
     function add(o,occupied=false){
+      if(o.postStop?.driver)occupied=false
       if(o.claimed||o.dead||o.alt>.5||Math.abs(o.x-u)>r+(o.extra93?length24(o.m):35)||Math.abs(o.y-v)>r+(o.extra93?length24(o.m):35))return
       const shape=body(o)
       if(Math.abs((shape.z||0)-altitude20())>1.55)return
@@ -261,7 +262,7 @@ const streetLife=(()=>{
     let best=null,range=cfg.reach
     for(const item of rows){
       const {o,shape:b}=item
-      if(o.wreck||o.fall||!o.m&&!o.kind||o.kind&&!o.parked&&!o.empty||!stop(o)||!active(o)||o.cool15>time)continue
+      if(!delivery.canBoard(o)||o.wreck||o.fall||!o.m&&!o.kind||o.kind&&!o.parked&&!o.empty||!stop(o)||!active(o)||o.cool15>time)continue
       const d=gap(b,x,y)
       if(d>range)continue
       const c=Math.cos(b.a),s=Math.sin(b.a),dx=x-b.x,dy=y-b.y
@@ -398,6 +399,7 @@ const streetLife=(()=>{
       else o.claimed=true
       vehicle={...o,claimed:false,source15:o.parkingKey?null:o}
     }
+    if(vehicle.postStop)delete vehicle.postStop
     swing(o,x,y,true)
     remove(o)
     delete o.coast
@@ -643,9 +645,10 @@ const streetLife=(()=>{
     const action=onFoot?.dive?(onFoot.dive.open?'':'Deploy parachute'):pilot?.alt>0&&canExit()?'Jump':selection?selection.occupied?'Hijack':'Enter':!onFoot&&canExit()?'Exit':''
     const hide=!action||time<lock
     if(button.hidden!==hide)button.hidden=hide
-    if(action&&button.dataset.action!==action){
-      button.dataset.action=action
-      button.textContent=(action==='Hijack'?'⚡ ':action==='Enter'?'↳ ':'↗ ')+action+(mobile?'':' · F / ↵')
+    const label=delivery.active?({Enter:'Instappen',Exit:'Uitstappen',Hijack:'Overnemen'}[action]||action):action
+    if(action&&button.dataset.action!==label){
+      button.dataset.action=label
+      button.textContent=(action==='Hijack'?'⚡ ':action==='Enter'?'↳ ':'↗ ')+label+(mobile?'':' · F / ↵')
     }
   }
   function drawParked(w,h,z,upper=false){
@@ -667,7 +670,7 @@ const streetLife=(()=>{
       const t=(time-door.start)/.6,b=door.o
       g.save();g.translate(b.x,b.y);g.rotate(b.a)
       g.translate(driverSide(b)+.35,door.side*b.B/2);g.rotate(-door.side*Math.sin(Math.PI*t)*1.12)
-      g.fillStyle=b.m.paint[b.color];g.fillRect(-.93,-.075,.93,.15)
+      g.fillStyle=b.postVan?'#e92237':b.m.paint[b.color];g.fillRect(-.93,-.075,.93,.15)
       g.fillStyle='#192e43';g.fillRect(-.83,-.025,.62,.06);g.restore()
     }
     if(selection){
@@ -703,5 +706,11 @@ const streetLife=(()=>{
     return false
   }
   return {passengerExit:o=>exitPoint(o,nearby(o.x,o.y,20)),resumeFoot(){player.destroyed=true;walking(player,[x,y])},look,riderLook,drawDrivers,separatePeople,walkTarget,repairTarget,destroyCar,drawEjection,leftCars:()=>remembered.concat(local),get steppingOut(){return !!onFoot?.launch||door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
+    parkMission(o){o.empty=true;remembered.push(o)},
+    removeMission(o){
+      if(door?.o===o)door=null
+      if(selection?.o===o)selection=null
+      remove(o)
+    },worldFree,nearby,
     get transition(){return transition>0},get occupied(){return remembered.length+local.length}}
 })()

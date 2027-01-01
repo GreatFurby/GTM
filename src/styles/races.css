@@ -42,3 +42,22 @@ body.walking15.taxiShift #missionsBtn53{display:block!important}
 #rNav{color:#6ddaff}
 @media(max-width:680px){#rHud{top:calc(var(--t) + 116px);font-size:12px;padding:5px 8px;white-space:nowrap}}
 @media(max-height:500px){#rHud{top:var(--t);font-size:11px;padding:4px 7px}}
+
+#deliveries{margin:8px 0;background:#193146;border-radius:12px}
+#deliveries summary{padding:14px;color:#ffda78;font-weight:800;cursor:pointer}
+#menu #postBtn{border-left:4px solid #ff4657;text-align:left;width:100%}
+body.postShift :is(#railEntry,#planesBtn,#test24,#cityTeleportBtn102){display:none!important}
+.walking15.postShift:not(.taxiShift) #menu #missionsBtn53{display:block!important}
+.postShift #rHud{width:min(380px,72vw);white-space:normal;line-height:1.28;border-top:3px solid #f2384b}
+#postHud header{display:flex;align-items:center;justify-content:space-between;font-weight:900;gap:4px}
+#postHud strong,#postHud b{display:block;margin-top:3px}
+#postHud b{color:#ffdc79}
+#postHud div{color:#c3d6e5;font-size:.86em;margin-top:3px}
+.postStars{display:inline-block;background:linear-gradient(90deg,#ffcf54 var(--score),#52667b var(--score));color:transparent;background-clip:text;font:bold 1.18em/1.2 monospace}
+#postResult{background:#102436;color:white;padding:22px;border:1px solid #52667b;border-radius:18px;width:min(380px,90vw);max-height:90dvh;overflow:auto;touch-action:pan-y}
+#postResult::backdrop{background:#041021aa}
+#postResult h2{margin:0 0 8px}
+#postResult dl{display:grid;grid-template-columns:1fr auto;gap:7px}
+#postResult dd{margin:0;font-variant-numeric:tabular-nums;color:#99ebd0}
+#postAgain{background:#ed3249;color:white}
+@media(max-height:500px){.postShift #rHud{width:min(330px,49vw);padding:3px 7px}}

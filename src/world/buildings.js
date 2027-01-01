@@ -345,7 +345,7 @@ function wall28(band, lens) {
     if (block && floor >= low && floor < high && hi - lo > .6) patch(lo + .3, hi - .3, floor, Math.min(floor + .13, high),
       '#efe6d5')
   }
-  if(low<2.8)restaurants.windows(face,detail)
+  if(low<2.8){restaurants.windows(face,detail);postOffices.windows(face,detail)}
 }
 
 // Transparent repeating relief so the same tiles work on both sunlit and shaded faces.
@@ -425,7 +425,9 @@ function house(p, lens) {
   poly(roof, palette[1])
   g.save();
   g.clip()
-  if(airside.roof(p,point,L,W)){
+  if(postOffices.roof(p,scale)){
+    // Purpose-built branches have a flat service roof.
+  }else if(airside.roof(p,point,L,W)){
     // Airport roofs are clipped to their mapped footprint.
   }else if(p.info.barn){
     farmyards.roof(point,L,W,seed)
@@ -527,6 +529,7 @@ function house(p, lens) {
       g.fillRect(u - .4, v - .4, 2.4, 1.8)
     }
   }
+  postOffices.dormer(p,scale)
   g.restore();
   path(roof);
   g.closePath();
@@ -616,6 +619,8 @@ function city(items, w, h, z) {
     g.translate(dx, dy);
     poly(p, '#131e3255');
     g.restore()
+    const postal=postOffices.front(p)
+    if(postal)layers.push({postal,H:2.72,order:1})
     const dining=restaurants.front(p)
     if(dining){
       const band=dining.face.bands.find(b=>b.high>=2.7)
@@ -658,6 +663,7 @@ function city(items, w, h, z) {
   // Ground to roof. Equal-height ties keep the fixed map order.
   layers.sort((a, b) => a.H - b.H || (a.order ?? 2) - (b.order ?? 2))
   for (const item of layers) {
+    if(item.postal){postOffices.canopy(item.postal,lens);continue}
     if(item.dining){restaurants.awning(item.dining,lens);continue}
     if (item.face) {
       wall28(item, lens);

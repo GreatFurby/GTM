@@ -16,7 +16,7 @@ const restaurants=(()=>{
     const [X,Y,name,uid,id]=site.q
     let p=active40.get(uid)
     if(!p){
-      let best=3
+      let best=site.postal?9:3
       for(const b of nearBuildings(130)){
         const d=inside(b,X,Y)?0:gap40(b,X,Y)
         if(d<best){best=d;p=b}
@@ -45,6 +45,7 @@ const restaurants=(()=>{
     const {c,s,nx,ny}=face
     const at=(d,b)=>[face.u+(mid+d)*c+b*nx,face.v+(mid+d)*s+b*ny]
     const half=Math.min(6,(face.hi-face.lo)/2-.12),angle=Math.atan2(s,c)
+    if(site.postal)return site.layout={p,face,mid,half,at,angle,dedicated:site.dedicated,id}
     const style=styles[Math.floor(rnd(id)*styles.length)]
     const items=[],tables=[]
     function clear(d,b,r){
@@ -249,5 +250,5 @@ const restaurants=(()=>{
     g.scale(.01,.01);g.fillText(name,0,2,(span-.32)*100)
     g.restore()
   }
-  return {load,draw,impact,front:p=>fronts.get(p),windows,awning}
+  return {load,draw,impact,locate,front:p=>fronts.get(p),windows,awning}
 })()

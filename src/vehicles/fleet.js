@@ -94,6 +94,7 @@ function make24(m, color, X, Y, A) {
     speed: 0,
     z: 0
   }
+  if(m.postVan)o.postVan=true
   if(carBody.eligible(o))o.condition=100
   if (m.T) {
     o.tail = {

@@ -380,6 +380,11 @@ function* sceneryV(staged,extra){
  for(const [name] of rules)statsWest[name]=[0,0]
  function visit(id,t,p,holes=[],uid=id){
   if(seen.has(uid))return;seen.add(uid)
+  if(p.length&&postOfficeTags(t)){
+   const [l,u,r,b]=rect(p),X=(l+r)/2,Y=(u+b)/2
+   const uid=t.building?id+10000000:building(X,Y)?.id
+   shops.push({postal:true,dedicated:!!t.building,q:[X,Y,'bpost',uid,id],p:[[X,Y]]})
+  }
   if(p.length&&(t.amenity||t.tourism||t.building==='church'||t.building==='hospital')){
    const kind=({restaurant:1,cafe:1,bar:1,place_of_worship:3,hospital:6,library:7,townhall:7,school:7,theatre:7})[t.amenity]??
     ({hotel:4,attraction:4,museum:4})[t.tourism]??({church:3,hospital:6})[t.building]
@@ -811,8 +816,9 @@ function populateWest(extra,meta,fieldsWest,scenery,geoV,V){
  taxiPlaces=V.places
  surfaceWest=V.surfaceIndex
  wasteBaskets.near=V.basketIndex
+ postOffices.load(shops.filter(s=>s.postal))
  restaurants.load(shops.filter(s=>s.restaurant))
- nearStores40=index(shops.filter(s=>!s.restaurant));fuel.include(pumps)
+ nearStores40=index(shops.filter(s=>!s.restaurant&&!s.postal));fuel.include(pumps)
  nearSignalApproaches40=index(signals);nearCrossings40=index(crossings)
  cycleReady86=false;cycleBins86.clear();cycleNodes86.clear();cyclists86.length=0
  for(const r of extra)if(r.lowerT)r.fixed=true
@@ -1189,13 +1195,15 @@ function indexPack(k,rows){const it=indexStepsV(k,rows);for(;;){const q=it.next(
 function* indexStepsV(k,rows){
  if(railPacksR[k])rows=rows.concat(railPacksR[k].map(i=>railPartsR[i]));
  if(waterPacksN[k])rows=rows.concat(waterPacksN[k].map(i=>waterAreasN[i]));
- const [I,J]=ij(k),tiles=new Map(),ways=[],land=[],assets=[],channels=[],tracksR=[]
+ const [I,J]=ij(k),tiles=new Map(),ways=[],land=[],assets=[],channels=[],tracksR=[],postOffices=[]
  for(let i=I;i<I+4;i++)for(let j=J;j<J+4;j++)tiles.set(key(i,j),{b:[],s:[],raw:[]})
  let countV=0
  for(const [id,t,p] of rows){
   if(!(++countV%128))yield
   const box=rect(p),[l,u,r,b]=box,h=t.highway,closed=p.length>3&&p[0][0]===p.at(-1)[0]&&p[0][1]===p.at(-1)[1]
   const raw=id<0?['node',-id,t,[p[0]]]:['way',t.wayR||id,t,p]
+  if(postOfficeTags(t))
+   postOffices.push({id,x:(l+r)/2,y:(u+b)/2,name:t.name||'Postkantoor',operator:t.operator||t.brand||''})
   const ch=channelP(id,t,p,closed,box);if(ch)channels.push(ch)
   if(id>0&&['rail','light_rail','tram','narrow_gauge'].includes(t.railway)&&(!t.tunnel||t.tunnel==='no')&&t.location!=='underground')tracksR.push({id,p,l,t:u,r,b})
   let block,surface
@@ -1227,7 +1235,7 @@ function* indexStepsV(k,rows){
  }
  if(seaPacks[k]){const p=seaPacks[k],[l,t,r,b]=rect(p);land.push({p,l,t,r,b,color:'#537f91',id:k})}
  addLandS(k,tiles,land,new Set());plazaR(k,tiles,new Set());addRelationBuildingsO(k,tiles,new Set())
- return {rows,tiles,ways,land,assets,channels,tracksR}
+ return {rows,tiles,ways,land,assets,channels,tracksR,postOffices}
 }
 function selectRegion(U,V,force=false){
  const i=F(U/500),j=F(V/500)
@@ -1418,20 +1426,42 @@ function detail(U=x,V=y,force=false){
  })().finally(()=>{if(jobV===job)jobV=null})
  return job.task
 }
-async function load(k){
- if(!known.has(k)||region.has(k))return
- busy=k
- try{
-  const data=await new Promise((ok,no)=>{
+// Local pack scripts share one callback. Serialize script reads even when
+// the delivery planner is previewing a town beyond the streaming window.
+let packRead=Promise.resolve()
+async function readRows(k){
+  const read=packRead.then(()=>new Promise((ok,no)=>{
    const el=document.createElement('script');let value
    window.westPack=v=>value=v;el.src='map/'+k+'.js'
    el.onload=el.onerror=()=>{el.remove();delete window.westPack;value?ok(value):no(Error('Missing local pack'))}
    document.head.append(el)
-  })
+  }))
+  packRead=read.then(()=>{},()=>{})
+  const data=await read
   const raw=atob(data),arr=new Uint8Array(raw.length)
   for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i)
   const blob=new Blob([arr]);bytes+=blob.size
-  const startV=performance.now(),rows=await runV('decode',[blob,k])
+  return runV('decode',[blob,k])
+}
+async function previewRows(u,v,radius,accept,active){
+ for(let i=F((u-radius)/2000);i<=F((u+radius)/2000);i++)
+  for(let j=F((v-radius)/2000);j<=F((v+radius)/2000);j++){
+   const k=key(i*4,j*4)
+   if(!active())return
+   if(!bundled[k])continue
+   const rows=region.get(k)?.rows||await readRows(k)
+   for(const [id,t,p] of rows){
+    if(!(t.highway||t.building||t.entrance))continue
+    if(!p.some(([x,y])=>Math.abs(x-u)<=radius+100&&Math.abs(y-v)<=radius+100))continue
+    accept(id<0?'node':'way',id<0?-id:t.wayR||id,t,p)
+   }
+  }
+}
+async function load(k){
+ if(!known.has(k)||region.has(k))return
+ busy=k
+ try{
+  const startV=performance.now(),rows=await readRows(k)
   if(!target.has(k))return
   const prepared=await slicesV(indexStepsV(k,rows))
   proc=perfV.pack=performance.now()-startV
@@ -1766,7 +1796,7 @@ function sampleV(ok){
  framesV=0;sinceV=now
 }
 
-return {bikeRacks:r=>surfaceWest(r).filter(f=>f.bikeRack),parkingAt,get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
+return {previewRows,bikeRacks:r=>surfaceWest(r).filter(f=>f.bikeRack),parkingAt,get taxiPlaces(){return taxiPlaces},nearTrack,railBridges,yardRevision:()=>surfaceWest,yards:r=>surfaceWest(r).filter(f=>f.farmyard),sampleV,endpointR,overTracksR,railOverR:radius=>railOverR(radius),paintQ,pavedQ,regionWaterP,region,tile,list,assetList,roadGrid,regionIds,raceEdges,covers,travel,get centre(){return [cx,cy]},audit:()=>({cx,cy,generation,kept,evicted,packs:region.size,target:target.size,stats:statsWest,example:exampleWest,notice,fail:[...fail.keys()],busy,pending:pending.length}),get revision(){return version},settle,get radius(){return 15},townAt:(u,v)=>{
  let name='',best=Infinity
  for(const [n,[a,b]] of Object.entries(towns)){const r=(a-u)**2+(b-v)**2;if(r<best){best=r;name=n}}
  return name

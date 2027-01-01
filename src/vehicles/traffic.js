@@ -392,6 +392,9 @@ function populate24(radius, now) {
         if(horse && horse.B+2<=e.r.w) m=horse;
       }
       if (!m) continue
+      const postal=!left&&!motor&&e.k<=3&&e.r.w>=5&&!m.bus&&!m.horse&&
+        weather40.minutes>=390&&weather40.minutes<1200&&rand24()<.045&&cars24.filter(b=>b.postVan).length<4
+      if(postal)m=postVanModel
       const o = npc24(e, q, m)
       if(m.horse){o.factor=.75;o.gap=2.5;o.speed=o.target=Math.min(o.speed,m.carriage?4.8:5.5)}
       if (m.bus) {o.factor = Math.min(1, o.factor);o.gap = Math.max(1.7,o.gap)}
@@ -604,6 +607,7 @@ function traffic24(dt, now, w, h, z) {
     if(o.m.horse)o.pedal82=(o.pedal82||0)+dt*o.speed*3.4;
     gearbox25(o, o.speed, dt, o.speed < o.target)
     if (o.loose) {
+      if(o.postStop)o.postStop=null
       loose25(o, dt, all);
       continue
     }
@@ -621,6 +625,7 @@ function traffic24(dt, now, w, h, z) {
     const bendLimit = Math.sqrt((o.tail ? 3.2 : o.m.bus ? 3.8 : 5.2) / Math.max(.0001, Math.abs(o.curve27)))
     let v = o.hold > 0 || o.reverse27 > 0 ? 0 : Math.min(o.target, bendLimit, o.error27 > 5 ? 4 : Infinity)
     if(onFoot||streetLife.occupied)v=streetLife.yieldTo(o,v,now)
+    if(o.postVan)v=postTraffic.speed(o,v,dt,now,D)
     o.braking = v < o.speed - .6
     o.speed += clip24(v - o.speed, -dt * m.brake * (v < o.speed * .5 ? 1 : .45 + .1 * o.style), dt * m.acc * (.5 + .13 * o
       .style))
@@ -638,7 +643,7 @@ function traffic24(dt, now, w, h, z) {
       }
     if (o.fast26) o.fast26 = Math.max(.01, o.fast26 - dt)
     const change = dt * Math.min(2.7, o.speed * .32)
-    o.shift += clip24((o.pass || o.fast26 ? -o.lane : 0) - o.shift, -change, change)
+    o.shift += clip24((o.postStop?.shift ?? (o.pass || o.fast26 ? -o.lane : 0)) - o.shift, -change, change)
     pose24(o, dt)
     let blocked = streetLife.occupied&&streetLife.parkedCollision(o)
     for (const b of all) {
@@ -675,7 +680,7 @@ function traffic24(dt, now, w, h, z) {
       o.d = Math.min(o.d, o.route[0].L)
       o.odo += Math.hypot(o.x - old.x, o.y - old.y) / 1000
     }
-    o.wait = o.speed < .25 && !o.reverse27 ? o.wait + dt : 0
+    o.wait = !o.postStop?.driver && o.speed < .25 && !o.reverse27 ? o.wait + dt : 0
     // Only recover from a recent collision; a car waiting at a red light or
     // behind ordinary traffic should never randomly reverse.
     if (o.wait > 3.5 && now-(o.jamContact40 || -1e9)<12000 &&

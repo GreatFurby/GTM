@@ -10,7 +10,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return
   }
-  if (garage.open || menu.open || race52.paused) {
+  if (garage.open || menu.open || race52.paused || delivery.paused) {
     railTraffic.pause()
     aviation.pause()
     last = now;
@@ -29,7 +29,7 @@ function frame(now) {
     y = sink.v + sink.dy * p
     if (t >= 3.65) {
       race52.reset61();
-      [x, y, a] = sink.spot;
+      [x, y, a] = player.postVan ? deliveryRoute.roadside(sink,safeRoad) : sink.spot;
       cam.snap = true;
       vx = vy = 0;
       clearInputs();
@@ -87,7 +87,10 @@ function frame(now) {
     z;
   if (!bench) {
     const gap = (onFoot?.dive?skydive.zoom():pilot?flight.zoom():cab?railCab.zoom():driveZoom(speed)) - zoom
-    zoom += gap * (1 - Math.exp(-dt * (1.5 + Math.min(1.5, Math.abs(gap) * .5))))
+    // Ease in over a couple of seconds, pull back promptly on acceleration.
+    const approaching=!onFoot&&!pilot&&!cab&&player.m.category===0&&speed<15/3.6&&gap>0&&zoom>=(mobile?8:15)
+    const rate=approaching?1.25:1.5+Math.min(1.5,Math.abs(gap)*.5)
+    zoom += gap * (1 - Math.exp(-dt * rate))
   }
   if(mech&&!streetLife.transition)zoom=driveZoom(speed)
   z = zoom / (1 + Math.max(0,altitude20()) * .024);
@@ -117,7 +120,7 @@ function frame(now) {
     streetLife.separatePeople()
     }
   }
-  if(!bench){taxi.step(Math.min(.25,elapsed));race52.tick(dt)}
+  if(!bench){taxi.step(Math.min(.25,elapsed));delivery.step(elapsed);race52.tick(dt)}
   // Finish may open the results dialog halfway through the frame.
   if(race52.results){requestAnimationFrame(frame);return}
   if(!bench&&!cab&&!pilot&&!onFoot)yardStep65(now);
@@ -167,6 +170,7 @@ function frame(now) {
   render17(fields, viewW, viewH, z); soccerGround77(viewW,viewH,z); playgroundGround79(viewW,viewH,z); boulesGround81(viewW,viewH,z); pumpGround89(viewW,viewH,z); eqGround97(viewW,viewH,z);
   cropRows.ground(fields,roads,now,viewW,viewH,z,!bench&&!pilot&&!cab&&!mech&&!onFoot&&!air20&&!deck19&&!sink&&!player.m.bike&&!player.m.horse)
   restaurants.draw(viewW,viewH,z,now)
+  postOffices.draw(viewW,viewH,z)
   gardens16.draw(viewW,viewH,z,now)
   yardPaint65(viewW,viewH,z,now,true);
   drawCrossings40(viewW, viewH, z);
@@ -191,7 +195,7 @@ function frame(now) {
   if(!bench)wasteBaskets.draw(viewW,viewH,z,now)
   // Ground-level walkers and bikes must pass behind projected roofs.
   const streetPlayer=!pilot&&!mech&&!cab&&!deck19&&!air20&&(onFoot||player.m.bike)
-  if(!bench)streetLife.drawDrivers()
+  if(!bench){streetLife.drawDrivers();postTraffic.draw()}
   cycleDraw86(false,viewW,viewH,z)
   if(streetPlayer){
     x=carX;y=carY
@@ -277,7 +281,7 @@ function frame(now) {
   g.restore()
   }
   if(aerial?.alt>60)skyTerrain.draw(aerial,w,h,z)
-  if(!bench&&!high){streetLife.paint();carBlast.draw();streetLife.drawEjection()}
+  if(!bench&&!high){streetLife.paint();carBlast.draw();streetLife.drawEjection();delivery.draw(z,w,h,heading)}
   if(pilot)flightModel.draw(pilot,aviation.time)
   if(onFoot?.dive)skydive.draw(z)
   g.restore();

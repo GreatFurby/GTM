@@ -15,7 +15,7 @@ const carBody=(()=>{
   ]
   const truck=o=>o?.m?.category===1&&o.m.i>=9&&o.m.i<=13
   const farm=o=>o?.m?.category===2&&!!farmAxles[o.m.i-14]
-  const eligible=o=>!!(o?.m?.taxi||o?.m?.cabrio||o?.m?.monster||o?.m?.limousine||o?.m?.bus)||farm(o)||truck(o)||o?.m?.category===0&&!!profiles[o.m.i]
+  const eligible=o=>!!(o?.m?.postVan||o?.m?.taxi||o?.m?.cabrio||o?.m?.monster||o?.m?.limousine||o?.m?.bus)||farm(o)||truck(o)||o?.m?.category===0&&!!profiles[o.m.i]
   let enabled=true
   try{enabled=localStorage.getItem('ss-car-damage')!=='off'}catch{}
   const fuseLength=()=>30+Math.floor(Math.random()*91)
@@ -102,6 +102,7 @@ const carBody=(()=>{
     return best
   }
   function damage(o,speed,nx,ny,X,Y,weight=1,blastLoss=0,part=null){
+    if(o.postVan&&speed>=9)delivery.impact(o,speed)
     if(!enabled&&!taxi.active||!eligible(o)||o.destroyed||!Number.isFinite(speed))return
     if(speed<=(o.condition===0 ? .5 : 3.5)||o===player&&(onFoot||pilot||railTraffic.driver))return
     const p=part||closest(o,X,Y),section=p===o?0:Math.max(0,parts24(o).indexOf(p))
@@ -431,6 +432,7 @@ const carBody=(()=>{
     const rear=part===(o.extra93?.at(-1)||o.tail2||o.tail||o)
     const dents=!trailer?o.dents:part===o.tail?o.tailDents:o.busDents?.[parts24(o).indexOf(part)-2]
     if(o.wreck)return carBlast.wreck(q,part,o.m.bus)
+    if(o.postVan)return postArt.van(q,o)
     const key=[o.m.i,o.color,trailer,rear,dents?.join('')].join('/')
     let sprite=cache.get(key)
     if(!sprite){

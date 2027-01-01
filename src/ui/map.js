@@ -141,9 +141,10 @@ const drivingMap = (() => {
     if(showRail&&z>.05)z=.025
     message(showRail?'Tap a stop for GPS or a train for details. Yellow trams · Blue trains · Orange freight.':'Tap a street or search West Flanders.')
   }
-  stop.onclick=()=>{if(taxi.active)return message('End your taxi shift first.');race52.stopGPS();chosen=null;message('GPS disabled.')}
+  stop.onclick=()=>{if(delivery.active)return message('Beëindig eerst je bezorgronde.');if(taxi.active)return message('End your taxi shift first.');race52.stopGPS();chosen=null;message('GPS disabled.')}
   go.onclick=()=>{
     if(!chosen)return
+    if(delivery.active)return message('Beëindig eerst je bezorgronde.')
     if(taxi.active)return message('End your taxi shift first.')
     const error=race52.navigate(chosen)
     if(error)message(error)

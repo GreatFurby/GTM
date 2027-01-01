@@ -95,8 +95,10 @@ const streetGPS = (() => {
     }
     return {level,head,next,target,cost,dist:new Float64Array(n),parent:new Int32Array(n)}
   }
-  function route(goal){
-    const start=nearest(x,y,250)
+  function route(goal,origin){
+    const fromPlayer=!origin
+    origin??={x,y}
+    const start=nearest(origin.x,origin.y,250)
     if(!start)return
     const points=[[start.x,start.y,start.level]]
     const distance=(i,p)=>Math.hypot(coords[2*i]-p.x,coords[2*i+1]-p.y)
@@ -133,11 +135,28 @@ const streetGPS = (() => {
         if((goal.one>=0&&id===goal.from)||(goal.one<=0&&id===goal.to)){end=id;break}
         for(let e=head[id];e;e=next[e])push(target[e],d+cost[e],id)
       }
-      if(end<0)return
+      if(end<0){
+        // A clipped border road or isolated driveway can be closest to
+        // the player. Try other nearby access points for delivery GPS only.
+        if(fromPlayer&&goal.delivery){
+          const tried=new Set([start.from+':'+start.to])
+          for(const r of [25,65,110])for(let i=0;i<8;i++){
+            const angle=i*Math.PI/4
+            const p=nearest(x+r*Math.cos(angle),y+r*Math.sin(angle),r*.6)
+            if(!p||p.level>3||Math.hypot(p.x-x,p.y-y)>120)continue
+            const key=p.from+':'+p.to
+            if(tried.has(key))continue
+            tried.add(key)
+            const path=route(goal,p)
+            if(path?.length)return path
+          }
+        }
+        return
+      }
       const path=[]
       for(let i=end;i!==-1;i=parent[i]){
         let level=start.level
-        if(goal.taxi&&parent[i]>=0){
+        if((goal.taxi||goal.delivery)&&parent[i]>=0){
           for(let e=head[parent[i]];e;e=next[e])if(target[e]===i){level=router.level[e];break}
         }
         path.push([coords[2*i],coords[2*i+1],level])
@@ -146,7 +165,7 @@ const streetGPS = (() => {
     }
     points.push([goal.x,goal.y,goal.level])
     const result=[]
-    let X=x,Y=y
+    let X=origin.x,Y=origin.y
     for(const [u,v,level] of points){
       const L=Math.hypot(u-X,v-Y)
       if(L>.001)result.push({level,X,Y,L,c:(u-X)/L,s:(v-Y)/L,a:Math.atan2(v-Y,u-X)})

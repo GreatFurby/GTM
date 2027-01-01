@@ -39,6 +39,8 @@ All paths below are relative to the repository root. Read just the row relevant 
 | Vehicles and gearbox | src/vehicles/fleet.js | gearbox.js and src/ui/garage.js |
 | Handling, contacts and obstacles | src/vehicles/physics.js | contacts.js, src/world/obstacles.js and clearance.js |
 | NPC drivers and cyclists | src/vehicles/traffic.js | routeV, roadNet, cycleStep86 and src/world/signals.js |
+| Postal scenery and traffic | src/world/post-offices.js | After changing map packs run `node src/index-post-offices.mjs` to refresh the offline office directory before building. Shared storefront placement in restaurants.js. vehicles/post-traffic.js controls courier stops for ordinary traffic vans. |
+| Deliveries | src/engine/delivery.js | delivery-route.js selects OSM stops and estimates time with streetGPS.route(goal, origin). vehicles/post-art.js caches van and parcel art. street-life.js keeps the van across streaming. |
 | Racing, events, navigation | src/engine/start.js | race52 and the startup calls at the end |
 | Pedestrians, sport and parks | src/world/pedestrians.js | animals.js and beach.js |
 | Buildings and scenery | scenery.js at root | src/world/buildings.js, parcels.js, industry.js, businesses.js, cemeteries.js |
