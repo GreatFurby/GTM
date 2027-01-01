@@ -1,7 +1,7 @@
 // Append after all existing models to preserve the fleet IDs in saves and map packs.
 family25[fleet.length]=family25[5]
 fleet.push({...fleet[5],i:fleet.length,name:'Cabrio',cabrio:true,L:4.15,B:1.82,
-  mass:1240,max:245,hp:245,acc:8.7,brake:14,lock:36,radius:4.9,fuel:48,use:8,weight:1.25,
+  mass:1240,max:245,hp:245,acc:8.7,brake:14,lock:36,radius:4.9,weight:1.25,
   paint:['#c52d36','#f5ede1','#124e44','#182433','#55a9c5','#f6ae22','#24252a','#b9bec5','#83466b']})
 
 function cabrioInterior({q,L,B,poly,rect,line,fade,paint}){
@@ -43,6 +43,12 @@ function cabrioInterior({q,L,B,poly,rect,line,fade,paint}){
   q.restore()
 }
 function cabrioDriver(q,o){
+  const passenger=taxi.passenger(o)
+  if(passenger){
+    q.save();q.translate(-.18,.34)
+    figure15(q,passenger.look,0,'passenger',0)
+    q.restore()
+  }
   if(o.empty||o.parked74||!(o===player||o.preview||o.racer57||cars24.includes(o)))return
   q.save();q.translate(-.18,-.34)
   figure15(q,o.preview?streetLife.look:streetLife.riderLook(o),0,'drive',0)

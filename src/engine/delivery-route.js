@@ -82,9 +82,16 @@ const deliveryRoute=(()=>{
     }
     return true
   }
+  // Keep the entire delivery zone outside the painted bay and away from
+  // the unloading zone, even when the van parks off centre.
+  const interactionRadius=1.55
+  function separate(p,bay,rear=offset(bay,-3.85)){
+    return !pedPointInCar40(p.x,p.y,{...bay,L:6.7,B:2.64},interactionRadius+1)&&
+      dist(p,rear)>2*interactionRadius+.5
+  }
   // Run once at the van, with the same body, fences and parked vehicles as
   // walking. A distant map outline alone cannot establish pedestrian access.
-  function handoff(site,van,alternate=null){
+  function handoff(site,van,rear,alternate=null){
     const from={x,y},door=site.door,road=site.road
     const radius=Math.min(90,Math.max(dist(from,door),dist(from,road))+10)
     const rows=streetLife.nearby(x,y,radius).filter(({occupied})=>!occupied)
@@ -107,12 +114,14 @@ const deliveryRoute=(()=>{
       }
     }
     const reachable=p=>clear(p)&&via.some(a=>path(a,p))
-    if(!alternate&&reachable(door))return door
+    const suitable=p=>separate(p,site.park)&&separate(p,van,rear)&&dist(p,from)>2*interactionRadius
+    const tryDoor=!alternate&&suitable(door)
+    if(tryDoor&&reachable(door))return door
     for(const d of [0,-4,4]){
       const curb=offset(road,d)
       if(reachable(curb))via.push(curb)
     }
-    if(!alternate&&reachable(door))return door
+    if(tryDoor&&reachable(door))return door
     // Walk outward from the frontage toward the road, stopping at the gate
     // or pavement on the house side. Never place the marker in the lane.
     const length=dist(door,road)
@@ -122,7 +131,7 @@ const deliveryRoute=(()=>{
       for(const delta of [0,1.8,-1.8]){
         const p=offset(base,delta)
         if(alternate&&dist(p,alternate)<1.6)continue
-        if(dist(p,road)<road.width/2+.25||dist(p,from)<1.9||inTraffic(p))continue
+        if(dist(p,road)<road.width/2+.25||!suitable(p)||inTraffic(p))continue
         if(reachable(p))return p
       }
     }
@@ -138,7 +147,8 @@ const deliveryRoute=(()=>{
   function bay(road,other,live,area,office,door){
     for(const d of [0,7,-7,14,-14,21,-21,28,-28])for(const side of road.one?[road.one]:[1,-1]){
       const p={...offset(road,d,side*(road.width/2+1.38)),a:road.a+(side<0?Math.PI:0)}
-      if(other&&dist(other,p)<7||pedPointInCar40(door.x,door.y,{...p,L:6.25,B:2.35},.65))continue
+      if(other&&dist(other,p)<7)continue
+      if(office?pedPointInCar40(door.x,door.y,{...p,L:6.25,B:2.35},.65):!separate(door,p))continue
       const lane=streetGPS.nearest(p.x,p.y,road.width/2+2)
       if(!lane||lane.distance<road.width/2+1)continue
       const shape={...p,L:6.25,B:2.35,z:0}
@@ -159,6 +169,7 @@ const deliveryRoute=(()=>{
     // A residential stop can also be made at the curb on a quiet street.
     if(!office&&road.level<=2){
       const p={...offset(road,0,(road.one||1)*Math.max(0,road.width/2-1.25)),a:road.a+(road.one<0?Math.PI:0)}
+      if(!separate(door,p))return
       if(!live||!obstacle24({...p,L:6,B:2.2},true)&&open(offset(p,-4)))return p
     }
   }
@@ -255,6 +266,9 @@ const deliveryRoute=(()=>{
     const area=await surroundings(site,1550,active)
     if(active())return plan(site,area)
   }
+  // Target in-game cruising speeds by GPS road level, in km/h.
+  const pace=[40,40,45,55,65,80]
+  const recoverySeconds=45,stopSeconds=15,turnSeconds=2.5
   function plan(site,area=surroundings(site,1250)){
     if(!area.buildings.length)return
     const home=stop(site,area,true,stream99.has(site.x,site.y))
@@ -262,7 +276,7 @@ const deliveryRoute=(()=>{
     const pool=area.buildings.filter(b=>residential(b)&&dist(b,home)>240)
     for(const b of pool)b.variety=Math.random()*80
     const stops=[]
-    let prev=home,seconds=0
+    let prev=home,seconds=0,metres=0
     while(stops.length<5){
       // Rank by straight-line distance first, then compare actual GPS legs.
       const target=600+Math.random()*300
@@ -288,14 +302,17 @@ const deliveryRoute=(()=>{
       if(!best)return
       const {q,edges}=best
       for(const [i,e] of edges.entries()){
-        const speed=Math.min(i===edges.length-1&&q.road.limit||90,[30,30,30,50,70,90][e.level]||30)
-        seconds+=e.L*3.6/speed*1.35+(i&&Math.abs(wrap24(e.a-edges[i-1].a))>.7?3:0)
+        const speed=Math.min(i===edges.length-1&&q.road.limit||90,pace[e.level]||pace[0])
+        metres+=e.L
+        seconds+=e.L*3.6/speed
+        if(i&&Math.abs(wrap24(e.a-edges[i-1].a))>.7)seconds+=turnSeconds
       }
-      seconds+=28+(dist(q.park,q.door)*2+9)/2.2
+      // Parking, handling and walking at the normal 10 km/h pace.
+      seconds+=stopSeconds+(dist(q.park,q.door)*2+9)*3.6/10
       stops.push(q);prev=q
     }
     if(stops.length===5&&streetGPS.route(home.road,prev.road)?.length)
-      return {home,stops,limit:Math.ceil(seconds*1.2/5)*5}
+      return {home,stops,metres,limit:Math.ceil((seconds+recoverySeconds)/5)*5}
   }
-  return {handoff,offices,plan,prepare,resolve,replacement,offset,dist,open,roadside,walkable}
+  return {interactionRadius,separate,handoff,offices,plan,prepare,resolve,replacement,offset,dist,open,roadside,walkable}
 })()

@@ -241,12 +241,43 @@ const streetLife=(()=>{
   function driverSide(b){
     return b.m?.spider?0:b.m?.horse||b.m?.bike?0:b.L*(b.m?.bus||b.m?.category===1 ? .36:.2)
   }
-  function exitPoint(o,rows,avoid){
+  // Try the direct approach, then the short way around either bumper.
+  function passengerPath(o,p,hinge){
+    const rows=nearby(o.x,o.y,16),side=o.B/2+.68
+    const door=localPoint(o,hinge-.84,side)
+    const paths=[[door]]
+    for(const sign of [-1,1]){
+      const end=sign*(o.L/2+.58),corner=localPoint(o,end,side)
+      paths.push([corner,door],[localPoint(o,end,-side),corner,door])
+    }
+    function length(path){
+      let u=p.u,v=p.v,total=0
+      for(const [x,y] of path){total+=Math.hypot(x-u,y-v);u=x;v=y}
+      return total
+    }
+    function accessible(path){
+      let u=p.u,v=p.v
+      for(const [x,y] of path){
+        const n=Math.max(1,Math.ceil(Math.hypot(x-u,y-v)/.3))
+        for(let i=1;i<=n;i++)if(!clear(u+(x-u)*i/n,v+(y-v)*i/n,rows,true))return false
+        u=x;v=y
+      }
+      return true
+    }
+    return paths.sort((a,b)=>length(a)-length(b)).find(accessible)
+  }
+  function exitPoint(o,rows,avoid,passengerDoor){
     const b=body(o),d=driverSide(b)
     function safe(u,v){
       return !(avoid&&Math.hypot(u-avoid.u,v-avoid.v)<1.1)&&
         !drivers.some(p=>Math.hypot(u-p.u,v-p.v)<.68)&&
         clear(u,v,rows,true)&&!personAt(u,v)
+    }
+    if(passengerDoor!=null){
+      for(const offset of [0,-.55,.55,-1.1,1.1]){
+        const point=localPoint(b,passengerDoor-.84+offset,b.B/2+.68)
+        if(safe(...point))return point
+      }
     }
     for(const space of [.87,1.42,2.1])for(const side of b.m?.bus?[1,-1]:[-1,1])for(const offset of [0,-.8,.8,-1.6,1.6,-d]){
       const [u,v]=localPoint(b,d+offset,side*(b.B/2+space))
@@ -665,14 +696,14 @@ const streetLife=(()=>{
       g.restore()
     }
   }
+  function drawDoor(b,side,hinge,angle){
+    g.save();g.translate(b.x,b.y);g.rotate(b.a)
+    g.translate(hinge,side*b.B/2);g.rotate(-side*angle*1.12)
+    g.fillStyle=b.postVan?'#e92237':b.m.paint[b.color];g.fillRect(-.93,-.075,.93,.15)
+    g.fillStyle='#192e43';g.fillRect(-.83,-.025,.62,.06);g.restore()
+  }
   function paint(){
-    if(door){
-      const t=(time-door.start)/.6,b=door.o
-      g.save();g.translate(b.x,b.y);g.rotate(b.a)
-      g.translate(driverSide(b)+.35,door.side*b.B/2);g.rotate(-door.side*Math.sin(Math.PI*t)*1.12)
-      g.fillStyle=b.postVan?'#e92237':b.m.paint[b.color];g.fillRect(-.93,-.075,.93,.15)
-      g.fillStyle='#192e43';g.fillRect(-.83,-.025,.62,.06);g.restore()
-    }
+    if(door)drawDoor(door.o,door.side,driverSide(door.o)+.35,Math.sin(Math.PI*(time-door.start)/.6))
     if(selection){
       const b=selection.shape
       g.save();g.translate(b.x,b.y);g.rotate(b.a)
@@ -705,7 +736,8 @@ const streetLife=(()=>{
     }
     return false
   }
-  return {passengerExit:o=>exitPoint(o,nearby(o.x,o.y,20)),resumeFoot(){player.destroyed=true;walking(player,[x,y])},look,riderLook,drawDrivers,separatePeople,walkTarget,repairTarget,destroyCar,drawEjection,leftCars:()=>remembered.concat(local),get steppingOut(){return !!onFoot?.launch||door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
+  return {passengerPath,drawDoor,doorSound:open=>open?sound15(255,.045,.055):sound15(115,.12,.13),
+    passengerExit:(o,hinge)=>exitPoint(o,nearby(o.x,o.y,20),null,hinge),resumeFoot(){player.destroyed=true;walking(player,[x,y])},look,riderLook,drawDrivers,separatePeople,walkTarget,repairTarget,destroyCar,drawEjection,leftCars:()=>remembered.concat(local),get steppingOut(){return !!onFoot?.launch||door&&!door.entering&&door.walker===onFoot&&time-door.start<.15&&onFoot.state==='idle'},interact,step,move,paint,drawParked,yieldTo,parkedCollision,leaveFoot,releaseSource,
     parkMission(o){o.empty=true;remembered.push(o)},
     removeMission(o){
       if(door?.o===o)door=null

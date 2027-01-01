@@ -10,7 +10,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return
   }
-  if (garage.open || menu.open || race52.paused || delivery.paused) {
+  if (garage.open || menu.open || race52.paused || delivery.paused || economy.paused) {
     railTraffic.pause()
     aviation.pause()
     last = now;
@@ -315,8 +315,8 @@ function steer57(o,a,steer,speed,forward,traction24,dt,ground=true,canSpin=true)
   return a
 }
 function engine57(o,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip,dt,deck19){const m24=o.m
-    fuel.burn(o,Math.hypot(vx,vy),throttle||down,dt)
-    if(fuel.empty()){
+    const empty=o===player&&fuel.empty()
+    if(empty){
       throttle=throttle&&forward<-.1
       down=down&&forward>.1
     }
@@ -333,7 +333,7 @@ function engine57(o,a,vx,vy,forward,throttle,down,drift,on,traction24,sand30Grip
       vx -= q.e.fx * 9.81 * slope * dt;
       vy -= q.e.fy * 9.81 * slope * dt
     }
-    if(fuel.empty()&&!o.braking)acc=0
+    if(empty&&!o.braking)acc=0
     vx += Math.cos(a) * acc * dt;
     vy += Math.sin(a) * acc * dt;
     let f = vx * Math.cos(a) + vy * Math.sin(a),

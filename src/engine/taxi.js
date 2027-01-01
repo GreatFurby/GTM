@@ -4,7 +4,7 @@ const taxi=(()=>{
   const pick=a=>a[Math.floor(Math.random()*a.length)]
   const weighted=limits=>{const n=Math.random()*100;return limits.findIndex(v=>n<v)}
   const distance=p=>Math.hypot(p.x-x,p.y-y)
-  const types=['Relaxed','Regular','Hurry']
+  const types=['Rustig','Normaal','Haast']
   const requests=[
     ["Naar @, astenblieft. ’t Stikt nie ip een minuutje!","Schoon weere vo noa @ te rien.","Kundje mie noa @ bringn?"],
     ["Breng me kji noa @, alstenblief!","Kmoen noa @.","Volgende halte, @!"],
@@ -39,7 +39,7 @@ const taxi=(()=>{
     button.firstChild.nodeValue=shift?'Taxidienst beëindigen':'Taxi'
     button.querySelector('small').textContent=shift?('Ritten: '+shift.trips+' · Sterren: '+shift.score.toLocaleString('nl-BE')):'Haal passagiers op en verdien sterren'
   }
-  function totals(){return shift.trips+' delivered · '+shift.score+' stars'}
+  function totals(){return shift.trips+(shift.trips===1?' rit':' ritten')+' · '+shift.score.toLocaleString('nl-BE')+(shift.score===1?' ster':' sterren')}
   function cancel(){
     if(!shift)return
     if(race52.destination?.taxi)race52.stopGPS()
@@ -50,7 +50,7 @@ const taxi=(()=>{
   }
   button.onclick=async()=>{
     if(shift){
-      summary='Shift ended · '+totals();summaryEnd=now+5;until=0
+      summary='Dienst beëindigd · '+totals();summaryEnd=now+5;until=0
       cancel();closeMenu();return
     }
     if(onFoot||pilot||railTraffic.driver||!carBody.eligible(player)||player.m.category!==0&&!player.m.limousine&&!player.m.cabrio||player.condition===0)
@@ -106,9 +106,9 @@ const taxi=(()=>{
         for(const offset of [3.6,-3.6,4.6,-4.6,5.4,-5.4]){
           const U=p.x-Math.sin(h)*offset,V=p.y+Math.cos(h)*offset
           if(!pedFree40(U,V,.65)||stream99.pavedQ(U,V)||parkedNear74(U,V,6).some(o=>pedPointInCar40(U,V,o,.45)))continue
-          p.name='Pick up passenger'+(p.name?' · '+p.name:'')
+          p.name='Haal passagier op'+(p.name?' · '+p.name:'')
           if(race52.navigate(p,edges))continue
-          Object.assign(shift,{phase:'pickup',goal:p,away:false,wait:0,
+          Object.assign(shift,{phase:'pickup',goal:p,boarding:null,retry:0,away:false,wait:0,
             person:{u:U,v:V,h:h-Math.sign(offset)*Math.PI/2,look:{...parkLook69(),umbrella:false},phase:0,state:'idle'}})
           return true
         }
@@ -128,13 +128,71 @@ const taxi=(()=>{
     }
     const sites=stream99.taxiPlaces.filter(p=>p.kind===kind)
     if(kind===1)for(const {q:[x,y,name]} of nearStores40(7500))sites.push({x,y,name})
-    if(kind===2)for(const p of railTraffic.stops)sites.push({...p,name:p.name+(p.tram?' tram stop':' station')})
+    if(kind===2)for(const p of railTraffic.stops)sites.push({...p,name:p.name+(p.tram?' tramhalte':' station')})
     if(kind===3){
-      for(const [name,[x,y]] of Object.entries(streetGPS.towns))sites.push({x,y,name:name+' centre'})
-      for(const p of churchList)sites.push({x:p.u,y:p.v,name:stream99.townAt(p.u,p.v)+' church'})
+      for(const [name,[x,y]] of Object.entries(streetGPS.towns))sites.push({x,y,name:name+' centrum'})
+      for(const p of churchList)sites.push({x:p.u,y:p.v,name:stream99.townAt(p.u,p.v)+' kerk'})
     }
     if(kind===5)for(const f of airports.fields)sites.push({x:f.x,y:f.y,name:f.name})
     return sites
+  }
+  // Keep the pickup active until the passenger is seated and the door shuts.
+  function passengerHinge(o){
+    return o.m.cabrio ? .38 : (o.m.i===8||o.m.postVan) ? 1.52 : Math.min(1.45,o.L*.2)
+  }
+  function approach(s,dt){
+    const o=s.car,p=s.person
+    if(!s.boarding){
+      if(now<s.retry||Math.hypot(o.x-p.u,o.y-p.v)>6)return
+      const hinge=passengerHinge(o)
+      const path=streetLife.passengerPath(o,p,hinge)
+      if(!path){s.retry=now+1;return}
+      s.retry=0
+      s.boarding={path,hinge,x:o.x,y:o.y,a:o.a,time:0}
+    }
+    const b=s.boarding
+    if(Math.hypot(b.x-o.x,b.y-o.y)>.16||Math.abs(wrap24(b.a-o.a))>.08){
+      s.boarding=null;return
+    }
+    if(b.path.length){
+      const [u,v]=b.path[0],d=Math.hypot(u-p.u,v-p.v),step=Math.min(d,dt*1.65)
+      p.h=Math.atan2(v-p.v,u-p.u)
+      p.u+=Math.cos(p.h)*step;p.v+=Math.sin(p.h)*step;p.phase+=step*5
+      if(step>=d){
+        b.path.shift()
+        if(!b.path.length){p.h=o.a-Math.PI/2;streetLife.doorSound(true)}
+      }
+      return
+    }
+    b.time+=dt
+    if(b.time<1.2)return
+    streetLife.doorSound(false)
+    s.boarding=null
+    if(!board()){summary='Geen bereikbare bestemming · '+totals();summaryEnd=now+5;cancel()}
+  }
+  function drawBoarding(s){
+    const o=s.car,p=s.person,b=s.boarding
+    if(b.path.length){
+      g.save();g.translate(p.u,p.v);g.rotate(p.h)
+      figure15(g,p.look,p.phase,'walk',0);g.restore()
+      return
+    }
+    drawDoorStep(o,p,b.hinge,b.time,false)
+  }
+  function drawDoorStep(o,p,hinge,time,leaving){
+    const t=clip24((time-.32)/.56,0,1),k=t*t*(3-2*t)
+    const seat=o.m.cabrio?-.18:hinge-.55
+    const c=Math.cos(o.a),s=Math.sin(o.a)
+    const side=(p.v-o.y)*c-(p.u-o.x)*s<0?-1:1
+    if(o.m.cabrio||k<1){
+      g.save();g.translate(p.u+(o.x+seat*c-.34*s-p.u)*k,p.v+(o.y+seat*s+.34*c-p.v)*k)
+      g.rotate(o.a+(leaving?1:-1)*side*(1-k)*Math.PI/2)
+      if(!o.m.cabrio)g.globalAlpha*=1-clip24((k-.45)/.55,0,1)
+      const pose=k>.75?'passenger':time<.32&&!leaving?'handle':'walk'
+      figure15(g,p.look,p.phase+(leaving?1-k:k)*5,pose,0);g.restore()
+    }
+    const swing=clip24(Math.min(time,1.2-time)/.36,0,1)
+    streetLife.drawDoor(o,side,hinge,swing*swing*(3-2*swing))
   }
   function board(){
     const kind=weighted([35,50,65,75,85,90,95,100])
@@ -147,7 +205,7 @@ const taxi=(()=>{
         const p=streetGPS.nearest(site.x,site.y,radius,false,site.street?streetGPS.normalize(site.street):'')
         const edges=plan(p,lo,hi)
         if(!edges)continue
-        p.name=site.name||p.name||'Drop-off'
+        p.name=site.name||p.name||'Bestemming'
         if(race52.navigate(p,edges))continue
         const type=weighted([30,80,100])
         let seconds=0
@@ -155,7 +213,7 @@ const taxi=(()=>{
           seconds+=e.L*3.6/[50,50,60,75,90,120][e.level||1]
           if(j&&Math.abs(wrap24(e.a-edges[j-1].a))>.85)seconds+=1.3
         }
-        Object.assign(shift,{phase:'ride',goal:p,stars:5,type,pitch:135+Math.random()*100,near:false,time:Math.ceil(seconds*[1.35,1.15,.95][type]),penalty:0})
+        Object.assign(shift,{phase:'ride',trip:{metres:edges.reduce((sum,e)=>sum+e.L,0)},goal:p,stars:5,type,pitch:135+Math.random()*100,near:false,time:Math.ceil(seconds*[1.35,1.15,.95][type]),penalty:0})
         lastHit=-Infinity
         say(pick(requests[type]).replace('@',p.name),5)
         return true
@@ -180,19 +238,26 @@ const taxi=(()=>{
   }
   function depart(blast){
     const s=shift,o=s.car
-    const [u,v]=streetLife.passengerExit(o)||[o.x-Math.sin(o.a)*2,o.y+Math.cos(o.a)*2]
-    const h=Math.atan2(v-o.y,u-o.x)
+    const hinge=passengerHinge(o)
+    const [u,v]=streetLife.passengerExit(o,hinge)||[o.x-Math.sin(o.a)*2,o.y+Math.cos(o.a)*2]
+    const h=blast?Math.atan2(v-o.y,u-o.x):o.a+((v-o.y)*Math.cos(o.a)-(u-o.x)*Math.sin(o.a)<0?-1:1)*Math.PI/2
     walker={...s.person,u,v,h,age:0,state:'walk'}
     if(blast){
       walker.launch={x:o.x,y:o.y}
       walker.u+=Math.cos(h)*3;walker.v+=Math.sin(h)*3
+    }
+    else{
+      walker.exit={car:o,x:o.x,y:o.y,hinge}
+      streetLife.doorSound(true)
     }
     const success=!blast&&s.phase==='ride'
     if(success){
       s.trips++;s.score+=s.stars
       say(thanks[s.stars===5?2:s.stars>=3?1:0],4)
     }else say(blast?["Kgoa ni mji mee me joen!","Get den otto ontploft, gie oelewapper!","Nooit mji!"]:["Kgoa wel tevoete goan!","Slechtste rit ooit!","Kbelle wel nen anderen Taxi!","Ket get! kzin na min tente!"],4,blast?2:1)
-    summary=(success?'Delivered · '+s.stars+'/5 ★':'Trip failed · 0 ★')+' · '+totals()
+    if(!blast)anchor=walker
+    receipt.innerHTML=success?economy.taxiFare(s.trip,s.stars):''
+    summary=(success?'Rit voltooid · '+s.stars.toLocaleString('nl-BE')+'/5 ★':'Rit mislukt · 0 ★')+' · '+totals()
     summaryEnd=now+5
     race52.stopGPS()
     if(blast){cancel();return}
@@ -203,6 +268,11 @@ const taxi=(()=>{
     if(!w)return
     w.age+=dt
     if(w.age>8){walker=null;return}
+    if(w.exit){
+      const {car,x,y}=w.exit
+      if(w.age<1.2&&Math.hypot(car.x-x,car.y-y)<.45)return
+      w.exit=null;streetLife.doorSound(false)
+    }
     if(w.launch&&w.age<.75)return
     w.phase+=dt*8
     for(const angle of [0,.8,-.8,1.6,-1.6,Math.PI]){
@@ -218,7 +288,7 @@ const taxi=(()=>{
       if(p&&distance(o)>.1){
         const d=distance(o),a=Math.atan2(o.y-y,o.x-x)
         const direct=[{X:x,Y:y,L:d,a,c:Math.cos(a),s:Math.sin(a)}]
-        race52.navigate({...p,x:o.x,y:o.y,name:'Return to taxi',taxi:true},d<10?direct:null)
+        race52.navigate({...p,x:o.x,y:o.y,name:'Terug naar taxi',taxi:true},d<10?direct:null)
       }
     }else if(s.phase==='ride'||s.phase==='pickup')race52.navigate(s.goal)
     s.wait=now+2
@@ -231,16 +301,17 @@ const taxi=(()=>{
     const o=s.car,away=!!onFoot||player!==o||!!pilot||!!railTraffic.driver
     if(o.destroyed){
       if(s.phase==='ride'||s.phase==='stop')depart(true)
-      else{summary='Taxi destroyed · '+totals();summaryEnd=now+5;cancel()}
+      else{summary='Taxi vernield · '+totals();summaryEnd=now+5;cancel()}
       return
     }
     if(s.phase==='result'){
       if(now>=summaryEnd&&!away){
+        receipt.replaceChildren()
         const region=stream99.audit()
         if(!stream99.has(x,y)||region.busy||region.pending){
-          summary='Looking for a nearby passenger…';summaryEnd=now+1
+          summary='Passagier zoeken…';summaryEnd=now+1
         }else if(!pickup()){
-          summary='Drive closer to a connected street · '+totals();summaryEnd=now+5
+          summary='Rijd dichter naar een bereikbare straat · '+totals();summaryEnd=now+5
         }
       }
       if(!away)return
@@ -277,10 +348,11 @@ const taxi=(()=>{
     const target=away?o:s.goal
     if((away||s.phase!=='stop')&&now>s.wait&&distance(target)>9&&
        (!race52.destination||Math.hypot(race52.destination.x-target.x,race52.destination.y-target.y)>5))guide(s,away)
-    if(away||!stopped||sink||air20||Math.abs(o.z||0)>1.5)return
-    if(s.phase==='pickup'&&Math.hypot(x-s.person.u,y-s.person.v)<=6){
-      if(!board()){summary='No reachable destination · '+totals();summaryEnd=now+5;cancel()}
-    }else if(s.phase==='ride'&&distance(s.goal)<=7)depart(false)
+    if(away||!stopped||sink||air20||Math.abs(o.z||0)>1.5){
+      s.boarding=null;s.retry=0;return
+    }
+    if(s.phase==='pickup')approach(s,dt)
+    else if(s.phase==='ride'&&distance(s.goal)<=7)depart(false)
   }
   function draw(z,heading){
     const s=shift,w=walker
@@ -293,12 +365,17 @@ const taxi=(()=>{
         g.rotate(-heading);g.translate(0,-arc*1.8);g.scale(1+arc*.5,1+arc*.5)
         g.rotate(w.h+f*2*Math.PI)
         figure15(g,w.look,0,'idle',0,0)
-      }else pedDraw40(w)
+      }else if(w.exit)drawDoorStep(w.exit.car,w,w.exit.hinge,1.2-w.age,true)
+      else pedDraw40(w)
       g.restore()
     }
-    if(now<until&&anchor&&distance(anchor)<100)bubble(z,heading)
+    if(now<until&&anchor){
+      const speaker=anchor===w?{x:w.u,y:w.v,L:1}:anchor
+      if(!(anchor===w&&w.exit&&w.age<.7)&&distance(speaker)<100)bubble(z,heading,speaker)
+    }
     if(!s||!s.away&&(s.phase==='result'||s.phase==='stop'))return
     const p=s.phase==='pickup'?s.person:null
+    if(s.boarding){drawBoarding(s);return}
     if(p&&distance(s.goal)<170){
       g.save();g.translate(p.u,p.v);g.rotate(p.h)
       figure15(g,p.look,now*8,'wave',0)
@@ -317,10 +394,10 @@ const taxi=(()=>{
     g.beginPath();g.moveTo(-5,-23);g.lineTo(0,-16);g.lineTo(5,-23);g.fill()
     g.fillStyle='#102234';g.fillText(label,0,-30);g.restore()
   }
-  function bubble(z,heading){
+  function bubble(z,heading,speaker){
     g.save()
-    g.translate(anchor.x,anchor.y);g.rotate(-heading);g.scale(1/z,1/z)
-    g.translate(0,-Math.max(28,anchor.L*z*.56+8))
+    g.translate(speaker.x,speaker.y);g.rotate(-heading);g.scale(1/z,1/z)
+    g.translate(0,-Math.max(28,speaker.L*z*.56+8))
     g.font='700 14px system-ui';g.textAlign='center';g.textBaseline='middle'
     const limit=Math.min(innerWidth*.65,255),rows=[]
     let line=''
@@ -340,37 +417,46 @@ const taxi=(()=>{
     g.restore()
   }
   const title=document.createElement('b'),clock=document.createElement('time')
-  status.append(clock,title)
+  const receipt=document.createElement('div')
+  status.append(clock,title,receipt)
   function hud(){
     const s=shift
     status.hidden=!s&&now>=summaryEnd
     if(status.hidden)return
+    receipt.hidden=s?.phase!=='result'||s.away||now>=summaryEnd
     clock.hidden=s?.phase!=='ride'
     let text=summary
-    if(s?.phase==='result'&&s.away)text='Return to taxi · '+Math.round(distance(s.car))+' m'
+    if(s?.phase==='result'&&s.away)text='Terug naar taxi · '+Math.round(distance(s.car))+' m'
     if(s&&s.phase!=='result'){
       const t=s.time<0?Math.floor(-s.time):Math.ceil(s.time||0)
       const timer=(s.time<0?'+':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
       if(!clock.hidden){
-        const label=mobile?timer:(s.time<0?'Overtime ':'Time left ')+timer
+        const label=mobile?timer:(s.time<0?'Overtijd ':'Resterende tijd ')+timer
         if(clock.textContent!==label)clock.textContent=label
         clock.classList.toggle('urgent',s.time<=15)
       }
-      text=s.phase==='pickup'?'TAXI · Stop by the passenger':s.phase==='stop'?'Trip failed · Stop to let them out':
-        types[s.type]+' · '+s.stars+'/5 ★ · '+s.goal.name
-      if(s.away)text+=' · Return to taxi ('+Math.round(distance(s.car))+' m)'
+      text=s.phase==='pickup'?'TAXI · Stop bij de passagier':s.phase==='stop'?'Rit mislukt · Stop om uit te laten':
+        types[s.type]+' · '+s.stars.toLocaleString('nl-BE')+'/5 ★ · '+s.goal.name
+      if(s.away)text+=' · Terug naar taxi ('+Math.round(distance(s.car))+' m)'
     }
     if(mobile&&s){
       const nav=$('rNav')
-      if(nav.textContent.startsWith('Pick up passenger'))nav.textContent=nav.textContent.replace(/^Pick up passenger(?: · )?/,'')
+      if(nav.textContent.startsWith('Haal passagier op'))nav.textContent=nav.textContent.replace(/^Haal passagier op(?: · )?/,'')
       if(s.away)text='Terug naar taxi · '+Math.round(distance(s.car))+' m'
       else if(s.phase==='pickup')text='Haal passagier op'
       else if(s.phase==='stop')text='Stop om uit te laten'
-      else if(s.phase==='ride')text=['Rustig','Normaal','Haast'][s.type]+' · '+s.stars+'/5 ★'
+      else if(s.phase==='ride')text=['Rustig','Normaal','Haast'][s.type]+' · '+s.stars.toLocaleString('nl-BE')+'/5 ★'
+    }
+    if(s?.phase==='pickup'&&!s.away){
+      if(s.boarding)text='Blijf staan · Passagier stapt in'
+      else if(s.retry>now)text='Maak ruimte aan de passagierskant'
     }
     if(clock.hidden)clock.textContent=''
     if(title.textContent!==text)title.textContent=text
 
   }
-  return {step,impact,draw,hud,menu,cancel,get active(){return !!shift},get visible(){return !!shift||now<summaryEnd}}
+  function passenger(o){
+    return shift?.car===o&&(shift.phase==='ride'||shift.phase==='stop')?shift.person:null
+  }
+  return {passenger,step,impact,draw,hud,menu,cancel,get active(){return !!shift},get visible(){return !!shift||now<summaryEnd}}
 })()

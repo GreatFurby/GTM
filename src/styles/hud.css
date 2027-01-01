@@ -151,3 +151,42 @@ body.flying :is(#railEntry,#missionsBtn53,#drift){display:none}
 #fuelFill{bottom:calc(var(--b) + 10px);left:calc(50% + min(13vh,100px));padding:12px}
 #fuelNotice{left:50%;transform:translateX(-50%);top:12%;padding:9px 14px;pointer-events:none}
 @media(max-width:850px){#fuelFill{bottom:calc(var(--b) + 26vh);left:62%;transform:translateX(-50%)}}
+
+#wallet small:empty{display:none}
+#wallet{position:fixed;z-index:3;pointer-events:none;color:white;background:#091b2eee;border:1px solid #7593ae66;border-radius:9px;padding:4px 8px;text-align:right;font:700 14px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#wallet small:not(:empty){display:block;font-size:.95em}
+.gain{color:#7ef0b8}.loss{color:#ff9489}
+#checkout{width:min(360px,92vw);max-height:90dvh;overflow:auto;touch-action:pan-y;padding:18px;border-radius:18px;background:#102436;color:white;border:1px solid #52667b;font:600 14px/1.4 system-ui}
+#checkout::backdrop{background:#041021aa}
+#checkout nav{max-width:none}
+#checkout *:not(input){touch-action:pan-y}
+#checkout h2{margin:0 0 12px;font-size:19px}
+#checkout :is(nav,footer){display:flex;gap:6px;margin-top:12px}
+#checkout button{flex:auto;font:inherit;padding:9px 5px;background:#20384e;color:white;border:1px solid #48657b;border-radius:10px;min-height:42px}
+#checkout button:active{background:#315878}
+#checkout footer button:last-child{background:#85e2bf;color:#062f2a;font-weight:800}
+#checkout button:disabled{opacity:.5}
+#checkout label{display:block;margin-top:14px}
+#checkout output{float:right;color:#85e2bf}
+#checkout input{display:block;width:100%;height:34px;touch-action:none;accent-color:#85e2bf}
+.bill{display:grid;grid-template-columns:1fr auto;gap:5px 8px;text-align:left;font-variant-numeric:tabular-nums;margin:10px 0;padding:10px 0;border-block:1px solid #516b804d;color:#cee0ef}
+.bill strong{text-align:right;white-space:nowrap}
+#taxiStatus .bill{font-size:12px;margin:4px 0 0;padding:4px 0;gap:2px 4px}
+@media(max-width:680px),(max-height:500px){
+  #wallet{font-size:11px;padding:3px 5px}
+  #checkout{font-size:13px;padding:12px}
+  #taxiStatus .bill{font-size:10px}
+}
+@media(max-width:400px){#taxiStatus .bill{grid-template-columns:auto}}
+
+#fuelNotice.search{pointer-events:auto}
+#fuelNotice.search::after{content:'Zoek tankstation';display:block;color:#9cf4cf;font-size:12px}
+@media(orientation:landscape) and (max-height:480px){
+  #checkout{width:min(600px,94vw);padding:10px 14px;font-size:12px}
+  #checkout h2{font-size:16px;margin:0}
+  #checkout .bill{padding:4px 0;margin:4px 0;gap:3px 8px}
+  #checkout :is(nav,footer,label){margin-top:5px}
+  #checkout button{min-height:36px;padding:5px}
+  #checkout:has(input)>.bill{grid-template-columns:1fr auto 1fr auto}
+  #checkout:has(input)>.bill span:nth-child(3){padding-left:12px}
+}

@@ -101,5 +101,5 @@ const driveSave=(()=>{
     addEventListener('pagehide',write)
     document.addEventListener('visibilitychange',()=>{if(document.hidden)write()})
   }
-  return {start,deckAt}
+  return {start,deckAt,write}
 })()

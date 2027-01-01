@@ -2,7 +2,7 @@ function key(e) {
   return e.key.length === 1 ? e.key.toLowerCase() : e.key
 }
 onkeydown = e => {
-  if (garage.open||menu.open||race52.paused) return;
+  if (garage.open||menu.open||economy.paused||race52.paused) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return
   unlockSound()
   if((e.key==='Enter'||key(e)==='f'||onFoot?.dive&&e.key===' ')&&!document.querySelector('dialog[open]')){

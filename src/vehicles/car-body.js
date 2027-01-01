@@ -193,8 +193,13 @@ const carBody=(()=>{
       colors.forEach((c,j)=>gradient.addColorStop(j/(colors.length-1),c))
       return gradient
     }
+    if(o.postVan){
+      paintBodySprite(q,6.4,2,dents,warp,postArt.paintwork(),.21)
+      if(dents)scars(dents,line,poly,.64,-1)
+      return canvas
+    }
     if(m.taxi&&taxiBody.complete&&taxiBody.naturalWidth){
-      paintTaxiBody(q,L,B,dents,warp)
+      paintBodySprite(q,L,B,dents,warp,taxiBody)
       if(dents)scars(dents,line,poly,.42,-.65)
       return canvas
     }
@@ -432,7 +437,7 @@ const carBody=(()=>{
     const rear=part===(o.extra93?.at(-1)||o.tail2||o.tail||o)
     const dents=!trailer?o.dents:part===o.tail?o.tailDents:o.busDents?.[parts24(o).indexOf(part)-2]
     if(o.wreck)return carBlast.wreck(q,part,o.m.bus)
-    if(o.postVan)return postArt.van(q,o)
+    if(o.postVan&&!dents&&!critical(o))return postArt.van(q,o)
     const key=[o.m.i,o.color,trailer,rear,dents?.join('')].join('/')
     let sprite=cache.get(key)
     if(!sprite){

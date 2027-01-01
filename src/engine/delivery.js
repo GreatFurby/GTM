@@ -50,12 +50,12 @@ const delivery=(()=>{
   }
   function finish(reason){
     const j=job,over=Math.max(0,j.time-j.limit)
-    const rows=[['Afgeleverd',count('delivered')],['Vernietigd',count('destroyed')],['Teruggevonden',j.recovered],
+    const rows=[['Afgeleverde pakjes',count('delivered')],['Vernietigd',count('destroyed')],['Teruggevonden',j.recovered],
       ['Bezorgtijd',clock(j.time)],['Tijdslimiet',clock(j.limit)],['Overtijd',clock(over)],
       ['Verloren sterren door schade',count('destroyed')],['Verloren sterren door tijd',Math.floor(over/10)*.5]]
     result.querySelector('article').innerHTML=reason?'<h2>Bezorgronde mislukt</h2><p>'+reason+'</p>':
       '<h2>Bezorgronde voltooid</h2>'+rating(j)+' '+stars(j).toLocaleString('nl-BE')+' / 5<dl>'+
-      rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v.toLocaleString('nl-BE')+'</dd>').join('')+'</dl>'
+      rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v.toLocaleString('nl-BE')+'</dd>').join('')+'</dl>'+economy.post(j,count('delivered'),stars(j))
     cancel();clearInputs();result.showModal()
   }
   function navigate(road){
@@ -140,7 +140,7 @@ const delivery=(()=>{
   }
   function chooseDoor(j,alternate){
     const site=j.current.stop
-    const point=deliveryRoute.handoff(site,j.van,alternate?j.handoff:null)
+    const point=deliveryRoute.handoff(site,j.van,rear(j.van),alternate?j.handoff:null)
     if(point){
       j.atGate=point!==site.door
       j.handoff=point
@@ -200,7 +200,7 @@ const delivery=(()=>{
     if(v.destroyed||v.condition===0)return finish('De bestelwagen is niet meer rijklaar.')
     j.age+=dt
     if(j.started&&!j.done)j.time+=dt
-    const near=(p,r=1.55)=>dist(p,{x,y})<=r
+    const near=(p,r=deliveryRoute.interactionRadius)=>dist(p,{x,y})<=r
     if(!j.started&&refresh(j.home,true)===false)return finish('Rond het postkantoor is geen veilige laadplaats vrij.')
     if(j.current?.state==='loaded'&&!j.done)refresh(j.current.stop,false)
     for(const p of j.parcels)if(p.state==='ejected'&&j.age-p.at>1.65&&runOver(p)){
@@ -251,7 +251,9 @@ const delivery=(()=>{
         if(foot&&near(back())&&chooseDoor(j,false)){j.current.state='carried';j.stage='drop'}
         break
       case 'drop':
-        if(foot&&near(j.handoff)){
+        if(!deliveryRoute.separate(j.handoff,v,back())){
+          chooseDoor(j,true)
+        }else if(foot&&j.current.state==='carried'&&near(j.handoff)){
           j.current.state='delivered';j.stage='board';notify('Pakje afgeleverd!')
           if(count('delivered')+count('destroyed')===5)j.done=true
         }

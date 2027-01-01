@@ -202,6 +202,8 @@ function move24(dt, preTurn, blocks, fields, now) {
     }
     if (air20 || o.fall82) break
   }
-  o.odo += Math.hypot(x - X, y - Y) / 1000
+  const metres=Math.hypot(x-X,y-Y)
+  o.odo+=metres/1000
+  fuel.burn(o,metres)
 }
 // Fixed geometry uses its own grid so distant AI checks never evict camera queries.

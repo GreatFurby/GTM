@@ -76,6 +76,7 @@ function length24(m) { return m.L / 2 + rearReach24(m) }
 const clip24 = (v, l, h) => Math.max(l, Math.min(h, v)),
   wrap24 = v => Math.atan2(Math.sin(v), Math.cos(v))
 
+fleet.forEach(tankProfile)
 function make24(m, color, X, Y, A) {
   const o = {
     m,

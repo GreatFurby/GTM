@@ -99,7 +99,7 @@ const figure15=(()=>{
     const twist=wave*(run?.076:.042),sway=wave*.025
     const chest=waist+.445,shoulder=hero?.214:l.dress?.178:.201
     const coat=!hero&&!l.dress&&style===3
-    if(pose!=='drive')for(const s of [-1,1]){
+    if(pose!=='drive'&&pose!=='passenger')for(const s of [-1,1]){
       const push=wave*s,up=moving?Math.max(0,beat*s):0
       const ankle=[bike?.09+s*.155*beat:horse?-.1:sit?.4:moving?push*(run?.395:.265)-up*.105:s*.063+.025,
         s*(horse?.45:bike?.15:moving?.104:.124),
@@ -133,6 +133,14 @@ const figure15=(()=>{
       if(pose==='drive'){
         elbow[0]=.16;elbow[1]=s*.225;elbow[2]=chest-.17
         hand[0]=.42;hand[1]=s*.143;hand[2]=chest-.11
+      }
+      if(pose==='passenger'){
+        elbow[0]=.04;elbow[1]=s*.22
+        hand[0]=.26;hand[1]=s*.095;hand[2]=waist
+      }
+      if(pose==='handle'&&s>0){
+        elbow[0]=.29;elbow[1]=.24;elbow[2]=chest-.13
+        hand[0]=.61;hand[1]=.12;hand[2]=chest-.23
       }
       if(pose==='wave'&&s<0){
         elbow[0]=.08;elbow[1]=-.43;elbow[2]=chest+.06

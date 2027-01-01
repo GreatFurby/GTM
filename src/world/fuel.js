@@ -5,47 +5,44 @@ const fuel=(()=>{
   try{enabled=localStorage.getItem('ss-fuel')!=='off'}catch{}
   const car=()=>!onFoot&&!pilot&&!railTraffic.driver&&carBody.eligible(player)&&!player.destroyed
   const empty=()=>enabled&&car()&&player.fuel<=0
-  function burn(o,speed,gas,dt){
-    if(!enabled||!car()||bench||!o.m.fuel)return
-    const m=o.m
-    const minutes=m.monster?18:m.category===2?75:m.category===1||m.bus?53:m.i===6?30:m.i===5||m.cabrio?36:53
-    // Reference pace is normal cruising with occasional acceleration.
-    const load=Math.min(1.7,speed*3.6/Math.min(80,m.max*.7))
-    const rate=(gas?.44:0)+load*.76
-    if(rate&&!filling&&o.fuel>0){
-      o.fuel=Math.max(0,o.fuel-dt*m.fuel*rate/(60*minutes))
-      if(!o.fuel){tone(false);say('Out of fuel')}
-    }
+  function burn(o,metres){
+    if(!enabled||!car()||bench||!o.m.fuel||!o.fuel)return
+    const threshold=o.m.fuel*economyConfig.low,previous=o.fuel
+    o.fuel=Math.max(0,previous-metres*o.m.use*economyConfig.consumption/100000)
+    if(!o.fuel){tone(false);say('Brandstof op!',true)}
+    else if(previous>=threshold&&o.fuel<threshold)say('Brandstof bijna op!',true)
   }
   function ui(tag,id){
     const b=document.createElement(tag);b.id=id;document.body.append(b);return b
   }
-  const route=ui('button','fuelGPS'),button=ui('button','fuelFill'),note=ui('div','fuelNotice')
-  route.title='GPS to nearest fuel station';route.setAttribute('aria-label',route.title)
+  const route=ui('button','fuelGPS'),button=ui('button','fuelFill'),note=ui('button','fuelNotice')
+  note.onclick=()=>{if(note.classList.contains('search'))route.click()}
+  route.title='Zoek tankstation';route.setAttribute('aria-label',route.title)
   route.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21h13M5 21V4q0-1 1-1h7q1 0 1 1v17M5 10h9m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V8l-4-4M22 10h-3V6"/></svg>'
   button.hidden=note.hidden=route.hidden=true
-  function say(s){note.hidden=false;note.textContent=s;noticeUntil=clock+3}
+  function say(s,search=false){note.classList.toggle('search',search&&!race52.running);note.hidden=false;note.textContent=s;noticeUntil=clock+3}
   function hud(size){
-    route.hidden=!!(bench||race52.running||pilot||railTraffic.driver)
+    economy.hud()
+    route.hidden=!!(bench||race52.locked||race52.running||pilot||railTraffic.driver)
     route.style.right=(insetX+5)+'px';route.style.top=(insetY+size-41)+'px'
-    route.classList.toggle('low',!!(enabled&&car()&&player.fuel/player.m.fuel<.15))
+    route.classList.toggle('low',!!(enabled&&car()&&player.fuel/player.m.fuel<economyConfig.low))
   }
   const working=id=>!states.get(id)?.pumps.every(p=>p.broken)
   route.onclick=async()=>{
-    route.blur();if(race52.running)return
+    route.blur();if(race52.running||race52.locked)return
     await streetGPS.ready
     const sorted=fuelIndex.filter(p=>working(p[2])).sort((a,b)=>Math.hypot(a[0]-x,a[1]-y)-Math.hypot(b[0]-x,b[1]-y))
     for(const [u,v,id] of sorted.slice(0,6)){
       const p=states.get(id)
-      if(Math.hypot((p?.x??u)-x,(p?.y??v)-y)<16)return say('You are at the fuel station')
+      if(Math.hypot((p?.x??u)-x,(p?.y??v)-y)<16)return say('Je bent bij het tankstation')
       const goal=streetGPS.nearest(p?.x??u,p?.y??v,180)
       if(!goal)continue
-      goal.name='Fuel station'
+      goal.name='Tankstation'
       const error=race52.navigate(goal)
-      if(!error)return say('GPS · Fuel station')
-      if(error.includes('already'))return say('Fuel station nearby')
+      if(!error)return say('GPS · Tankstation')
+      if(Math.hypot(goal.x-x,goal.y-y)<9)return say('Tankstation dichtbij')
     }
-    say('No connected road to a nearby station')
+    say('Geen route naar een tankstation gevonden')
   }
   function markers(q,px,py,w,h,mini=false){
     q.save()
@@ -65,11 +62,11 @@ const fuel=(()=>{
     if(!car()||!enabled)return
     const t=player.fuel/player.m.fuel
     g.fillStyle='#374955';g.fillRect(-31,75,62,5)
-    g.fillStyle=t<.15?'#ff4a38':'#6de5be';g.fillRect(-31,75,62*t,5)
+    g.fillStyle=t<economyConfig.low?'#ff4a38':'#6de5be';g.fillRect(-31,75,62*t,5)
     g.font='bold 11px sans-serif';g.fillText('E',-38,77);g.fillText('F',38,77)
   }
   function menu(){
-    $('fuelMode').textContent='Fuel consumption · '+(enabled?'on':'off')
+    $('fuelMode').textContent='Brandstofverbruik · '+(enabled?'aan':'uit')
     $('fillTank').disabled=!car()||player.fuel>=player.m.fuel
   }
   $('fuelMode').onclick=()=>{
@@ -87,17 +84,24 @@ const fuel=(()=>{
     osc.connect(gain);gain.connect(master);osc.start();osc.stop(t+.17)
     osc.onended=()=>{osc.disconnect();gain.disconnect()}
   }
+  const stopped=()=>Math.hypot(vx,vy)<.1
   function refuel(){
     button.blur();unlockSound()
-    if(!offer||!car())return
-    if(filling){
-      if(filling.time<1)filling=null
-      else if(filling.time<filling.end){filling.cancelled=true;filling.end=filling.time}
+    const pump=offer,vehicle=player
+    const valid=()=>pump&&offer===pump&&!pump.broken&&vehicle===player&&car()&&stopped()&&
+      !race52.running&&!race52.locked&&!air20&&!deck19&&!sink&&pumpDistance(pump)<=6.5
+    if(!valid())return
+    if(delivery.owns(vehicle)){
+      vehicle.fuel=vehicle.m.fuel
+      filling={pump,time:0,end:1}
+      offer=null;button.hidden=true;tone(true);say('Volgetankt op kosten van bpost.')
       return
     }
-    const start=player.fuel,capacity=player.m.fuel
-    filling={pump:offer,vehicle:player,start,time:0,next:1,
-      end:1+Math.max(1,28*(1-start/capacity))}
+    if(!economy.balance)return say('Onvoldoende saldo om te tanken.')
+    economy.refuel(vehicle,valid,message=>{
+      filling={pump,time:0,end:1}
+      offer=null;button.hidden=true;tone(true);say(message)
+    })
   }
   function pumpDistance(p){
     // Use the powered vehicle body, so a long trailer cannot refuel the cab.
@@ -254,7 +258,7 @@ const fuel=(()=>{
       }
       if(!driving)continue
       const d=pumpDistance(p)
-      if(speed<1.1&&d<=6.5&&(!offer||d<pumpDistance(offer)))offer=p
+      if(speed<4&&d<=6.5&&(!offer||d<pumpDistance(offer)))offer=p
     }
   }
   function clearVisitors(s){
@@ -349,32 +353,12 @@ const fuel=(()=>{
     }
     for(const s of sites){crashSite(s,dt);visit(s,dt)}
     if(!car()||race52.running||!enabled||air20||deck19||sink)offer=null
-    if(filling){
-      const f=filling
-      if(!offer||f.vehicle!==player||f.pump.broken||pumpDistance(f.pump)>6.5)filling=null
-      else{
-        offer=f.pump
-        f.time+=elapsed
-        if(f.time>=1&&f.time<f.end){
-          const capacity=player.m.fuel,duration=Math.max(1,28*(1-f.start/capacity))
-          player.fuel=f.start+(capacity-f.start)*(f.time-1)/duration
-          if(f.time>=f.next){tone(false);f.next=f.time+.14}
-        }else if(f.time>=f.end&&!f.disconnected){
-          if(!f.cancelled)player.fuel=player.m.fuel
-          f.disconnected=true;tone(true)
-        }
-        if(f.time>=f.end+1){
-          if(!f.cancelled)say('Tank full')
-          filling=null
-        }
-      }
-    }
-    if(!filling&&player.fuel>=player.m.fuel)offer=null
+    if(filling&&((filling.time+=elapsed)>2||!offer||offer!==filling.pump))filling=null
+    if(filling||race52.locked||player.fuel>=player.m.fuel)offer=null
     button.hidden=!offer
     if(offer){
-      const f=filling
-      button.textContent=!f?'Refuel'+(mobile?'':' · G'):f.time<1?'Connecting…':
-        f.disconnected?'Disconnecting…':'Stop · '+Math.floor(100*player.fuel/player.m.fuel)+'%'
+      button.disabled=!stopped()
+      button.textContent=button.disabled?'Stop om te tanken':(delivery.owns(player)?'Tanken · bpost betaalt':'Tanken')+(mobile?'':' · G')
     }
   }
   function paint(upper){
@@ -414,5 +398,5 @@ const fuel=(()=>{
       g.restore()
     }
   }
-  return {strike,include,occupies,burn,empty,step,hit,paint,blast,prune,menu,hud,gauge,markers,get sites(){return sites},get time(){return clock}}
+  return {chime:()=>tone(true),strike,include,occupies,burn,empty,step,hit,paint,blast,prune,menu,hud,gauge,markers,get sites(){return sites},get time(){return clock}}
 })()

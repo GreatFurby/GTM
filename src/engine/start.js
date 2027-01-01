@@ -171,7 +171,7 @@ function refresh(){
  syncRoads()
  const tree=fromCar()
  events=events.filter(r=>r.expires>clock&&stream99.inWindow([r.x,r.y])&&directions(tree,r))
- if(gps&&!gps.streetGoal&&!events.includes(gps)){gps=nav=null;flash('Start outside search area')}
+ if(gps&&!gps.streetGoal&&!events.includes(gps)){gps=nav=null;flash('Start buiten het zoekgebied')}
  for(let slot=0;slot<8;slot++)if(!events.some(r=>r.slot===slot)){
   const r=generate(tree,slot)||generate(tree,slot,true);if(r)events.push(r)
  }
@@ -805,11 +805,12 @@ function finish(){
  function sort61(){rows.sort((a,b)=>(a.finish||Infinity)-(b.finish||Infinity)||b.lap-a.lap||b.gate-a.gate||b.d-a.d)
  }
  sort61()
+ const receipt=economy.finish(r,rows.findIndex(o=>o.name==='You')+1)
  const stats=report61(r,rows)
  function show(){
   sort61()
   stats.update()
-  stats.order.innerHTML='<div class="summary52">P'+(rows.findIndex(o=>o.name==='You')+1)+' / '+r.total+' · '+({Easy:'Makkelijk',Medium:'Gemiddeld',Hard:'Moeilijk'})[ai55.value]+' · Beste ronde '+stamp(r.best)+'</div>'+rows.map((o,i)=>'<div class="row52 '+(o.name==='You'?'active52':'')+'"><b>'+(i+1)+' &nbsp; '+(o.name==='You'?'Jij':o.name)+'</b><span>'+(o.finish?stamp(o.finish):r.closed?'DNF':'Bezig · '+Math.floor(100*(o.lap+clip24(o.d/r.r.t.L,0,.999))/r.r.laps)+'%')+'</span></div>').join('')
+  stats.order.innerHTML=receipt+'<div class="summary52">P'+(rows.findIndex(o=>o.name==='You')+1)+' / '+r.total+' · '+({Easy:'Makkelijk',Medium:'Gemiddeld',Hard:'Moeilijk'})[ai55.value]+' · Beste ronde '+stamp(r.best)+'</div>'+rows.map((o,i)=>'<div class="row52 '+(o.name==='You'?'active52':'')+'"><b>'+(i+1)+' &nbsp; '+(o.name==='You'?'Jij':o.name)+'</b><span>'+(o.finish?stamp(o.finish):r.closed?'DNF':'Bezig · '+Math.floor(100*(o.lap+clip24(o.d/r.r.t.L,0,.999))/r.r.laps)+'%')+'</span></div>').join('')
  }
  show()
  let shown=r.time
@@ -836,10 +837,10 @@ function stopGPS(){
  if(!race)hud.hidden=true
 }
 function navigate(goal,prepared){
- if(race)return 'Finish the race before starting GPS.'
- if(!goal.taxi&&!goal.delivery&&dist(here(),goal)<9){stopGPS();return 'You are already here.'}
+ if(race)return 'Rond eerst de race af om de gps te starten.'
+ if(!goal.taxi&&!goal.delivery&&dist(here(),goal)<9){stopGPS();return 'Je bent al op je bestemming.'}
  const edges=prepared||streetGPS.route(goal)
- if(!edges?.length)return 'No connected route. Try a nearby public street.'
+ if(!edges?.length)return 'Geen route gevonden. Rij naar een openbare weg.'
  gps={...goal,streetGoal:true}
  route=nav=track(edges);pos=0;cool=clock+2;until=clock
 }
@@ -855,14 +856,17 @@ function reroute(){
 function tick(dt){
  clock+=dt;route=null
  if(gps?.streetGoal&&!race){
-  if(!gps.taxi&&!gps.delivery&&dist(here(),gps)<9){stopGPS();flash('Destination reached')}
+  if(!gps.taxi&&!gps.delivery&&dist(here(),gps)<9){stopGPS();flash('Bestemming bereikt')}
  }else if(gps&&!race){
-  if(gps.expires<=clock||!stream99.covers(gps.x,gps.y)){gps=nav=null;flash('Entry closed')}
-  else if(network!==stream99.revision&&!stream99.audit().busy&&!stream99.audit().pending){syncRoads();if(!events.includes(gps)){gps=nav=null;flash('Route unavailable')}}
+  if(gps.expires<=clock||!stream99.covers(gps.x,gps.y)){gps=nav=null;flash('Inschrijving gesloten')}
+  else if(network!==stream99.revision&&!stream99.audit().busy&&!stream99.audit().pending){syncRoads();if(!events.includes(gps)){gps=nav=null;flash('Route niet beschikbaar')}}
  }
  if(!race&&!sink&&!air20){
   const r=gps&&!gps.streetGoal&&gps.expires>clock&&dist(here(),gps)<6.5?gps:null
-  if(r&&!onFoot&&!pilot&&!railTraffic.driver)start(r)
+  if(r&&!onFoot&&!pilot&&!railTraffic.driver)economy.register(()=>{
+   if(gps!==r||race||onFoot||pilot||railTraffic.driver||sink||air20||dist(here(),r)>=6.5||r.expires<=clock)return false
+   try{start(r);return true}catch(error){console.error(error);end();return false}
+  },()=>{if(!race)stopGPS();else end()})
  }
  if(race){
   let R=race,t=R.r.t
@@ -876,7 +880,7 @@ function tick(dt){
     if(++R.gate===t.gates.length){
      R.best=Math.min(R.best,R.time-R.last);R.last=R.time
      if(++R.lap===R.r.laps){finish();return}
-     R.prev54=null;R.gate=0;flash('Lap '+(R.lap+1)+' · '+stamp(R.time))
+     R.prev54=null;R.gate=0;flash('Ronde '+(R.lap+1)+' · '+stamp(R.time))
     }
    }
    const lo=t.gates[R.gate-1]||0,hi=t.gates[R.gate]
@@ -1084,16 +1088,16 @@ function overlay(w,h,z,heading){
    g.shadowBlur=11;g.shadowColor=last?gold:blue
    if(!last)ring(p,Math.max(6.7,p.e.r.w*.65),blue,z)
    const R=race
-   line='P'+rank()+'/'+R.total+'  ·  Lap '+(R.lap+1)+'/'+R.r.laps+'  ·  '+stamp(Math.max(0,R.time))
-   if(R.time<.85)count=R.time<0?Math.ceil(-R.time):'GO!'
-   msg=(last?(R.lap+1===R.r.laps?'Finish':'Lap line'):'Gate '+(R.gate+1)+'/'+t.gates.length)+' · '+km(off?dist(p,here()):remaining)
+   line='P'+rank()+'/'+R.total+'  ·  Ronde '+(R.lap+1)+'/'+R.r.laps+'  ·  '+stamp(Math.max(0,R.time))
+   if(R.time<.85)count=R.time<0?Math.ceil(-R.time):'START!'
+   msg=(last?(R.lap+1===R.r.laps?'Finish':'Rondelijn'):'Controlepunt '+(R.gate+1)+'/'+t.gates.length)+' · '+km(off?dist(p,here()):remaining)
   }else line='GPS  ·  '+km(remaining)+(gps.streetGoal?'':'  ·  '+time(Math.max(0,gps.expires-clock)))
   const turn=t.turns.find(u=>u.d>pos+.6&&u.d-pos<100&&u.d<=goal+1)
   let target=off?p:t.at(Math.min(goal,pos+11))
-  if(turn&&!off)msg=(turn.bend>0?'↱ Right':'↰ Left')+' in '+km(turn.d-pos)+(race?' · '+(race.gate+1)+'/'+t.gates.length:'')
+  if(turn&&!off)msg=(turn.bend>0?'↱ Rechts':'↰ Links')+' in '+km(turn.d-pos)+(race?' · '+(race.gate+1)+'/'+t.gates.length:'')
   if(!msg)msg=gps.name
-  if(off)msg='Return to '+msg
-  if(!off&&Math.abs(wrap24(Math.atan2(target.y-y,target.x-x)-a))>2.25)msg='Turn around · '+km(remaining)
+  if(off)msg='Keer terug naar '+msg
+  if(!off&&Math.abs(wrap24(Math.atan2(target.y-y,target.x-x)-a))>2.25)msg='Keer om · '+km(remaining)
   g.shadowColor='#002848';g.shadowBlur=4
   function arrow(px,py,angle){
    g.save();g.translate(px,py);g.rotate(angle);g.scale(1/z,1/z)
@@ -1124,7 +1128,7 @@ function overlay(w,h,z,heading){
  }
  if(count){
   g.save();g.fillStyle='#061320d9';g.beginPath();g.arc(w/2,h*.31,42,0,7);g.fill()
-  g.textAlign='center';g.textBaseline='middle';g.font='900 40px system-ui';g.fillStyle=count==='GO!'?'#59ffc2':gold;g.fillText(count,w/2,h*.31);g.restore()
+  g.textAlign='center';g.textBaseline='middle';g.font='900 40px system-ui';g.fillStyle=count==='START!'?'#59ffc2':gold;g.fillText(count,w/2,h*.31);g.restore()
  }
 }
 return {navigate,stopGPS,get destination(){return gps},get navigation(){return gps?nav:null},

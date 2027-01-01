@@ -106,7 +106,7 @@ const fuelArt=(()=>{
       if(night>.2)glow(0,0,6,'#fff5bba8')
       box(.24,.18,1.36,.98,.14,'#11192170')
       box(0,0,1.06,1.05,.11,stripe(0,1.05,shade,col,'#fff','#e4e6e5',col,shade))
-      box(0,0,.72,.44,.058,'#112730');text('98  95',0,0,.17,'#b1ffed')
+      box(0,0,.72,.44,.058,'#112730');text('LITER',0,0,.17,'#b1ffed')
       for(const k of [-1,1]){
         g.beginPath();g.moveTo(.4*k,-.23);g.bezierCurveTo(k*1,-.64,k*.92,.66,k*.47,.32)
         g.lineWidth=.064;g.strokeStyle='#15191f';g.stroke()
@@ -211,8 +211,8 @@ const fuelArt=(()=>{
       box(0,0,2.48,1.55,.18,col);box(0,0,2.32,1.38,.13,'#0e1e24')
       box(0,0,2.14,.043,.01,'#485254')
     }
-    text('95  1.679',0,-.32,.385,'#8effba')
-    text('98  1.829',0,.32,.385,'#ffcf64')
+    text('PER LITER',0,-.32,.385,'#8effba')
+    text(economy.priceLabel,0,.32,.385,'#ffcf64')
     g.restore()
     // A rotating enamel drum. Project the bottom and upper rims separately.
     const rx=s.down?0:((u-armX-cam.x)*1.35/lens)
@@ -231,8 +231,8 @@ const fuelArt=(()=>{
       box(0,side*.88,1.64,.073,.035,trim)
       box(0,side*1.07,1,.054,.027,trim)
     }
-    if(!lit)text('GAS',.05,.08,1.14,'#10232ab5')
-    text('GAS',0,-.035,1.14,'#fffbe6')
+    if(!lit)text('TANK',.05,.08,1.14,'#10232ab5')
+    text('TANK',0,-.035,1.14,'#fffbe6')
     g.restore()
   }
   function lights(s,clock){

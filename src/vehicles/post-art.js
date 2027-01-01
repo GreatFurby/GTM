@@ -91,8 +91,10 @@ const postArt=(()=>{
     q.font='bold .78px Arial';q.textBaseline='middle';q.fillText('bpost',-.55,-.015,2.04)
     q.restore()
   }
+  function paintwork(){
+    return body??=sprite(640,284,100,livery)
+  }
   function van(q,o){
-    body??=sprite(640,284,100,livery)
     q.save();q.fillStyle='#03132560'
     q.beginPath();q.roundRect(-2.79,-.84,5.96,2.1,.3);q.fill()
     for(const s of [-1,1])for(const x of [-1.94,1.86]){
@@ -101,7 +103,7 @@ const postArt=(()=>{
       q.fillStyle='#0c1520';q.beginPath();q.roundRect(-.44,-.15,.88,.3,.085);q.fill()
       q.fillStyle='#434851';q.fillRect(-.37,s*.115,.74,.018);q.restore()
     }
-    q.drawImage(body,-3.2,-1.42,6.4,2.84)
+    q.drawImage(paintwork(),-3.2,-1.42,6.4,2.84)
     for(const s of [-1,1]){
       if(o.braking){q.fillStyle='#ff7467';q.fillRect(-2.94,s*.84-.11,.14,.22)}
       if((o.signal===s||o.postStop?.driver||o.alarm74>tick13)&&tick13%840<420){
@@ -192,5 +194,5 @@ const postArt=(()=>{
     }
     g.restore()
   }
-  return {van,scene,logo,parcel}
+  return {paintwork,van,scene,logo,parcel}
 })()
