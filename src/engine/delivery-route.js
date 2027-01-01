@@ -82,6 +82,51 @@ const deliveryRoute=(()=>{
     }
     return true
   }
+  // Run once at the van, with the same body, fences and parked vehicles as
+  // walking. A distant map outline alone cannot establish pedestrian access.
+  function handoff(site,van,alternate=null){
+    const from={x,y},door=site.door,road=site.road
+    const radius=Math.min(90,Math.max(dist(from,door),dist(from,road))+10)
+    const rows=streetLife.nearby(x,y,radius).filter(({occupied})=>!occupied)
+    const clear=p=>streetLife.clear(p.x,p.y,rows,true)
+    function path(a,b){
+      const n=Math.max(1,Math.ceil(dist(a,b)/.32))
+      for(let i=1;i<=n;i++){
+        const f=i/n
+        if(!clear({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f}))return false
+      }
+      return true
+    }
+    const via=[from]
+    for(const sign of [-1,1]){
+      const side=offset(van,-3.85,sign*1.85)
+      if(path(from,side)){
+        via.push(side)
+        const nose=offset(van,3.8,sign*1.85)
+        if(path(side,nose))via.push(nose)
+      }
+    }
+    const reachable=p=>clear(p)&&via.some(a=>path(a,p))
+    if(!alternate&&reachable(door))return door
+    for(const d of [0,-4,4]){
+      const curb=offset(road,d)
+      if(reachable(curb))via.push(curb)
+    }
+    if(!alternate&&reachable(door))return door
+    // Walk outward from the frontage toward the road, stopping at the gate
+    // or pavement on the house side. Never place the marker in the lane.
+    const length=dist(door,road)
+    for(let d=alternate?2:1;d<length;d+=1){
+      const t=d/length
+      const base={x:door.x+(road.x-door.x)*t,y:door.y+(road.y-door.y)*t,a:road.a}
+      for(const delta of [0,1.8,-1.8]){
+        const p=offset(base,delta)
+        if(alternate&&dist(p,alternate)<1.6)continue
+        if(dist(p,road)<road.width/2+.25||dist(p,from)<1.9||inTraffic(p))continue
+        if(reachable(p))return p
+      }
+    }
+  }
   function inTraffic(p){
     for(const e of clearGrid28.get((p.x>>6)*512+(p.y>>6))||[]){
       if(!e.street)continue
@@ -252,5 +297,5 @@ const deliveryRoute=(()=>{
     if(stops.length===5&&streetGPS.route(home.road,prev.road)?.length)
       return {home,stops,limit:Math.ceil(seconds*1.2/5)*5}
   }
-  return {offices,plan,prepare,resolve,replacement,offset,dist,open,roadside,walkable}
+  return {handoff,offices,plan,prepare,resolve,replacement,offset,dist,open,roadside,walkable}
 })()

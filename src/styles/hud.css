@@ -29,6 +29,34 @@
 #rPanel .summary52{margin:10px 0}
 @media(max-width:680px) and (orientation:portrait){#rHud{top:calc(var(--t) + 93px);left:var(--l);transform:none}}
 
+/* The right edge is supplied by the actual canvas minimap, including its inset. */
+.touch #hud{width:78px;padding:5px}
+.touch #hud #skyHud40{padding:2px 0;font-size:13px;white-space:nowrap}
+.touch #rHud,.touch.postShift #rHud{
+  inset:var(--t) calc(var(--map-edge, 32vw) + 6px) auto calc(var(--l) + 84px);
+  transform:none;width:auto;max-width:350px;margin-inline:auto;padding:4px 6px;
+  font:700 12px/1.2 system-ui;font-variant-numeric:tabular-nums;white-space:normal;
+  border-radius:10px;overflow-wrap:anywhere
+}
+.touch #postLong{display:none}
+.touch #postHud header{font-size:11px;gap:2px}
+.touch #postHud strong,.touch #postHud b,.touch #postHud div{margin:1px 0 0}
+.touch #postHud :is(b,div):empty{display:none}
+.touch #postHud div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.touch #postHud:has(b:not(:empty)) div{display:none}
+.touch #taxiStatus{max-width:none;line-height:1.2}
+.touch #taxiStatus time{font-size:13px;float:right;margin-left:4px}
+.touch #taxiStatus b{color:#ffda78}
+.touch #rLine,.touch #rNav{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.touch #rNav:not(:empty){margin-top:2px}
+.touch #rHud:has(#taxiStatus:not([hidden])) #rLine{clear:both}
+@media(max-width:360px){
+  .touch #rHud,.touch.postShift #rHud{font-size:11px;padding:3px 4px}
+  .touch #postTitle{display:none}
+  .touch #postHud header{justify-content:space-evenly}
+  .touch #postHud header,.touch #rNav,.touch #rLine{font-size:10px}
+}
+
 #openDrivingMap{position:fixed;z-index:1;background:transparent;border:0;padding:0;min-height:0}
 #openDrivingMap span{position:absolute;top:calc(100% + 4px);right:0;width:max-content;max-width:min(48vw,255px);padding:5px 8px;background:#091b2eee;border-radius:8px;font:700 clamp(10px,1.3vw,13px)/1.25 system-ui;pointer-events:none}
 #drivingMap{margin:auto;padding:0;width:min(1080px,96vw);height:min(800px,95dvh);max-height:100dvh;max-width:100vw;background:#091b2e;color:white;border:1px solid #45627a;border-radius:16px;overflow:hidden}

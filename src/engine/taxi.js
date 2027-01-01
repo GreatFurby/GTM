@@ -352,13 +352,21 @@ const taxi=(()=>{
       const t=s.time<0?Math.floor(-s.time):Math.ceil(s.time||0)
       const timer=(s.time<0?'+':'')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
       if(!clock.hidden){
-        const label=(s.time<0?'Overtime ':'Time left ')+timer
+        const label=mobile?timer:(s.time<0?'Overtime ':'Time left ')+timer
         if(clock.textContent!==label)clock.textContent=label
         clock.classList.toggle('urgent',s.time<=15)
       }
       text=s.phase==='pickup'?'TAXI · Stop by the passenger':s.phase==='stop'?'Trip failed · Stop to let them out':
         types[s.type]+' · '+s.stars+'/5 ★ · '+s.goal.name
       if(s.away)text+=' · Return to taxi ('+Math.round(distance(s.car))+' m)'
+    }
+    if(mobile&&s){
+      const nav=$('rNav')
+      if(nav.textContent.startsWith('Pick up passenger'))nav.textContent=nav.textContent.replace(/^Pick up passenger(?: · )?/,'')
+      if(s.away)text='Terug naar taxi · '+Math.round(distance(s.car))+' m'
+      else if(s.phase==='pickup')text='Haal passagier op'
+      else if(s.phase==='stop')text='Stop om uit te laten'
+      else if(s.phase==='ride')text=['Rustig','Normaal','Haast'][s.type]+' · '+s.stars+'/5 ★'
     }
     if(clock.hidden)clock.textContent=''
     if(title.textContent!==text)title.textContent=text

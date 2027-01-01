@@ -13,7 +13,14 @@ const delivery=(()=>{
     park:'Parkeer de bestelwagen en stap uit.',take:'Neem een pakje uit de bestelwagen.',
     drop:'Bezorg het pakje aan de voordeur.',board:'Stap terug in de bestelwagen.',
     lost:'Haal het verloren pakje op.',recover:'Breng het pakje terug naar de bestelwagen.',
+    reload:'Breng het pakje terug naar de bestelwagen voor een ander adres.',
     home:'Breng de bestelwagen terug naar het postkantoor.',leave:'Stap uit om de bestelwagen in te leveren.'
+  }
+  const brief={
+    office:'Parkeer & stap uit',pickup:'Haal pakjes op',load:'Laad de pakjes in',
+    enter:'Stap in de bus',park:'Parkeer & stap uit',take:'Pakje uitladen',
+    reload:'Terug naar de bus',drop:'Naar de voordeur',board:'Terug naar de bus',lost:'Zoek je pakje',
+    recover:'Pakje terug naar bus',home:'Naar postkantoor',leave:'Stap uit'
   }
   let job,busy=false
   function notify(s,bad=false){
@@ -131,15 +138,54 @@ const delivery=(()=>{
     }
     return false
   }
+  function chooseDoor(j,alternate){
+    const site=j.current.stop
+    const point=deliveryRoute.handoff(site,j.van,alternate?j.handoff:null)
+    if(point){
+      j.atGate=point!==site.door
+      j.handoff=point
+      if(j.atGate)notify('Bezorg bij de ingang.')
+      return true
+    }
+    if(alternate){
+      j.stage='reload'
+      notify('Breng het pakje terug naar de bus.')
+      return false
+    }
+    return rerouteParcel(j)
+  }
+  function rerouteParcel(j){
+    const parcel=j.current,site=parcel.stop
+    const other=deliveryRoute.replacement(site,j.stops)
+    if(other){
+      Object.assign(site,other,{localCheck:true})
+      parcel.state='loaded'
+      j.stage='board'
+      notify('Ander adres gekozen. Stap in.')
+      return false
+    }
+    // A farm may have no other addresses. Allow a new parking approach
+    // instead of ending the shift or trapping the player with a parcel.
+    parcel.state='loaded'
+    j.stage='board'
+    notify('Parkeer dichter bij de ingang.',true)
+    return false
+  }
+  $('postBlocked').onclick=()=>{
+    if(job?.stage!=='drop')return
+    closeMenu()
+    chooseDoor(job,true)
+  }
   function refresh(site,office){
-    if(site.checked||dist(site,{x,y})>125||!stream99.has(site.x,site.y))return
+    if((office?site.checked:site.localCheck)||dist(site,{x,y})>100||!stream99.has(site.x,site.y))return
+    if(!office)site.localCheck=true
     const updated=deliveryRoute.resolve(site,office)
     if(!updated){
       // A remote plan had only OSM outlines. Never direct the walker into
       // solid local scenery if it invalidates a proposed doorstep.
       if(office)return false
       const replacement=deliveryRoute.replacement(site,job.stops)
-      if(!replacement)return false
+      if(!replacement)return
       Object.assign(site,replacement)
       if(job.stage==='park')navigate(site.road)
       return
@@ -156,7 +202,7 @@ const delivery=(()=>{
     if(j.started&&!j.done)j.time+=dt
     const near=(p,r=1.55)=>dist(p,{x,y})<=r
     if(!j.started&&refresh(j.home,true)===false)return finish('Rond het postkantoor is geen veilige laadplaats vrij.')
-    if(j.current?.state==='loaded'&&!j.done&&refresh(j.current.stop,false)===false)return finish('De voordeur is niet bereikbaar. Probeer een andere ronde.')
+    if(j.current?.state==='loaded'&&!j.done)refresh(j.current.stop,false)
     for(const p of j.parcels)if(p.state==='ejected'&&j.age-p.at>1.65&&runOver(p)){
       p.state='destroyed';p.crushed=j.age
       notify('PAKJE VERNIETIGD! −1 ster',true)
@@ -202,13 +248,16 @@ const delivery=(()=>{
         break
       case 'take':
         if(driving){next();break}
-        if(foot&&near(back())){j.current.state='carried';j.stage='drop'}
+        if(foot&&near(back())&&chooseDoor(j,false)){j.current.state='carried';j.stage='drop'}
         break
       case 'drop':
-        if(foot&&near(j.current.stop.door)){
+        if(foot&&near(j.handoff)){
           j.current.state='delivered';j.stage='board';notify('Pakje afgeleverd!')
           if(count('delivered')+count('destroyed')===5)j.done=true
         }
+        break
+      case 'reload':
+        if(foot&&near(back()))rerouteParcel(j)
         break
       case 'recover':
         if(foot&&near(back())){
@@ -226,8 +275,12 @@ const delivery=(()=>{
     }
     const stage=j.stage
     j.target=({office:j.home.arrival,pickup:j.home.door,enter:v,board:v,park:j.current?.stop.park,
-      drop:j.current?.stop.door,lost,home:j.home.park,leave:v})[stage]||back()
+      drop:j.handoff,lost,home:j.home.park,leave:v})[stage]||back()
+    j.short=onFoot&&(stage==='park'||stage==='home')?brief.board:
+      stage==='office'&&!near(j.target,45)?'Naar postkantoor':
+      stage==='park'&&!near(j.target,45)?'Volgend adres':''
     j.instruction=j.done&&stage==='board'?'Stap in en breng de bestelwagen terug naar het postkantoor.':text[stage]
+    if(stage==='drop'&&j.atGate){j.short='Naar de ingang';j.instruction='Bezorg het pakje bij de ingang.'}
     if(stage==='office'&&!near(j.target,45))j.instruction='Rij naar '+j.officeName+'.'
     if(stage==='park'&&!near(j.target,45))j.instruction='Rij naar het volgende adres.'
     if(onFoot&&(stage==='park'||stage==='home')){
@@ -242,18 +295,27 @@ const delivery=(()=>{
   }
   function updateHud(j){
     const left=j.limit-j.time,meters=Math.round(dist(j.target,{x,y}))
-    const line=j.instruction+' · '+(meters<1000?meters+' m':(meters/1000).toFixed(1).replace('.',',')+' km')
+    const objective=mobile?(j.short||brief[j.stage]):j.instruction
+    const line=objective+' · '+(meters<1000?meters+' m':(meters/1000).toFixed(1).replace('.',',')+' km')
     const numbers=j.done?'Bezorgronde voltooid · '+stars(j).toLocaleString('nl-BE')+' van 5 sterren verdiend':'Bezorgd '+count('delivered')+'/5 · In bus '+count('loaded')+' · Verloren '+count('ejected')+' · Vernietigd '+count('destroyed')
     const note=j.age<j.until?j.notice:''
+    const stats=mobile?(j.done?'Ronde voltooid':!j.started?'':[
+      count('delivered')+'/5',count('loaded')+' in bus',
+      count('ejected')?count('ejected')+' kwijt':'',count('destroyed')?count('destroyed')+' stuk':''
+    ].filter(Boolean).join(' · ')):numbers
     const time=!j.started||j.done?'':(left<0?'+':'')+clock(left<0?-left:Math.ceil(left))
-    const key=[line,numbers,note,time,stars(j)].join('|')
+    const key=[line,stats,note,time,stars(j)].join('|')
     if(key===j.key)return
     j.key=key
-    hud.querySelector('header>span').innerHTML=rating(j)
+    $('postRating').innerHTML=rating(j)
     hud.querySelector('time').textContent=time
     hud.querySelector('strong').textContent=line
-    hud.querySelector('div').textContent=numbers
-    hud.querySelector('b').textContent=note
+    hud.querySelector('div').textContent=stats
+    hud.querySelector('b').textContent=mobile?note
+      .replace('PAKJE VERLOREN! Haal het terug voordat het beschadigd raakt.','Pakje verloren!')
+      .replace('PAKJE VERNIETIGD! −1 ster','Vernietigd! −1 ★')
+      .replace('Ander adres gekozen. Stap in.','Nieuw adres')
+      .replace('Breng het pakje terug naar de bus.','Terug naar de bus'):note
   }
   function navigation(msg){
     $('rLine').textContent=''
@@ -263,5 +325,5 @@ const delivery=(()=>{
     if(!job?.target)return
     postArt.scene(g,job,z,w,h,heading)
   }
-  return {step,impact,draw,navigation,cancel,canBoard,owns:o=>job?.van===o,get active(){return !!job},get busy(){return busy},get paused(){return result.open}}
+  return {step,impact,draw,navigation,cancel,canBoard,owns:o=>job?.van===o,get dropping(){return job?.stage==='drop'},get active(){return !!job},get busy(){return busy},get paused(){return result.open}}
 })()

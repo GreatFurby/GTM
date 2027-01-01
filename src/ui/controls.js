@@ -9,7 +9,8 @@ const presses = new Map(),
 
 function layout() {
   const box = $('hud').getBoundingClientRect()
-  insetX = innerWidth - $('pedals').getBoundingClientRect().right || 12
+  const pedalsRight=$('pedals').getBoundingClientRect().right
+  insetX = pedalsRight ? innerWidth-pedalsRight : box.left
   if (!mobile) insetX = 14
   insetY = box.top
   insetBottom = mobile ? innerHeight - $('pedals').getBoundingClientRect().bottom : 14

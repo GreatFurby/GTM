@@ -38,6 +38,7 @@ $('repairCar').onclick=()=>{
  closeMenu()
 }
 function show53(test,missions=false){
+ $('postBlocked').hidden=!delivery.dropping
  taxi.menu()
  if(test&&!pilot&&!railTraffic.driver)damageMenu()
  $('home53').hidden=test||missions

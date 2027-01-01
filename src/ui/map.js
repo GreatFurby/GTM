@@ -27,6 +27,7 @@ const drivingMap = (() => {
     const key=[size,insetX,insetY].join()
     if(key!==layoutKey){
       layoutKey=key
+      if(mobile)$('rHud').style.setProperty('--map-edge',(size+insetX)+'px')
       Object.assign(trigger.style,{width:size+'px',height:size+'px',right:insetX+'px',top:insetY+'px'})
       trigger.hidden=false
     }

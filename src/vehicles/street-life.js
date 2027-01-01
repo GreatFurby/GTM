@@ -711,6 +711,6 @@ const streetLife=(()=>{
       if(door?.o===o)door=null
       if(selection?.o===o)selection=null
       remove(o)
-    },worldFree,nearby,
+    },worldFree,nearby,clear,
     get transition(){return transition>0},get occupied(){return remembered.length+local.length}}
 })()
